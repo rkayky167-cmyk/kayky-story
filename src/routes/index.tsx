@@ -51,6 +51,7 @@ function Index() {
           </Link>
         ))}
       </section>
+      <CustomerReviews />
     </main>
   );
 }
