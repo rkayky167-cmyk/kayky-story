@@ -11,10 +11,11 @@ export type Product = {
 };
 
 export const WHATSAPP_NUMBER = "5511964286985";
+export const PIX_KEY = "69b8c4fb-d095-405a-ae63-c0557a433cad";
 
-export function whatsappLink(p: { name: string; price: number }, category: Category) {
-  const label = category === "bases" ? "a base" : "o brainrot";
-  const msg = `Olá! Quero comprar ${label} "${p.name}" por ${formatPrice(p.price)} na KAYKY STORY.`;
+export function paymentReceiptLink(p: { name: string; price: number; category: string }) {
+  const label = p.category === "bases" ? "a base" : "o brainrot";
+  const msg = `Olá! Já paguei via Pix ${label} "${p.name}" por ${formatPrice(p.price)} na KAYKY STORY. Vou enviar o comprovante.`;
   return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
 }
 
@@ -23,6 +24,16 @@ export function formatPrice(v: number) {
 }
 
 export const productsKey = (c: Category) => ["products", c] as const;
+
+export async function fetchProductById(id: string): Promise<Product | null> {
+  const { data, error } = await supabase
+    .from("products")
+    .select("id, category, name, price, image_url")
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw error;
+  return data ? { ...data, price: Number(data.price), imageSrc: null } : null;
+}
 
 export async function fetchProducts(category: Category): Promise<Product[]> {
   const { data, error } = await supabase

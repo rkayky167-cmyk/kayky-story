@@ -1,0 +1,117 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ArrowLeft, Check, Copy, MessageCircle, ShieldCheck } from "lucide-react";
+import { toast } from "sonner";
+import { fetchProductById, formatPrice, paymentReceiptLink, PIX_KEY } from "@/lib/products";
+
+export const Route = createFileRoute("/pagamento/$productId")({
+  head: () => ({
+    meta: [
+      { title: "Pagamento via Pix — KAYKY STORY" },
+      { name: "description", content: "Pague seu item da KAYKY STORY via Pix e envie o comprovante pelo WhatsApp." },
+      { property: "og:title", content: "Pagamento via Pix — KAYKY STORY" },
+      { property: "og:description", content: "Pague seu item via Pix e envie o comprovante pelo WhatsApp." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: PaymentPage,
+});
+
+function PaymentPage() {
+  const { productId } = Route.useParams();
+  const [copied, setCopied] = useState(false);
+  const { data: product, isLoading, error } = useQuery({
+    queryKey: ["product", productId],
+    queryFn: () => fetchProductById(productId),
+  });
+
+  async function copyPixKey() {
+    try {
+      await navigator.clipboard.writeText(PIX_KEY);
+      setCopied(true);
+      toast.success("Chave Pix copiada!");
+    } catch {
+      toast.error("Não foi possível copiar. Toque e segure a chave para copiar.");
+    }
+  }
+
+  if (isLoading) {
+    return (
+      <main className="mx-auto max-w-xl px-4 py-10">
+        <div className="h-[30rem] animate-pulse rounded-3xl bg-card" />
+      </main>
+    );
+  }
+
+  if (error || !product) {
+    return (
+      <main className="mx-auto max-w-xl px-4 py-10 text-center">
+        <section className="rounded-3xl border border-border bg-card p-8">
+          <h1 className="font-display text-3xl">ITEM NÃO ENCONTRADO</h1>
+          <p className="mt-3 text-muted-foreground">Este item não está mais disponível para pagamento.</p>
+          <Link to="/" className="mt-6 inline-block rounded-full bg-secondary px-5 py-2 text-sm font-semibold">
+            Voltar ao início
+          </Link>
+        </section>
+      </main>
+    );
+  }
+
+  const categoryPath = product.category === "bases" ? "/bases" : "/brainrots";
+  const categoryName = product.category === "bases" ? "Bases" : "Brainrots";
+
+  return (
+    <main className="mx-auto max-w-xl px-4 py-8 sm:py-12">
+      <Link
+        to={categoryPath}
+        className="inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground transition hover:text-foreground"
+      >
+        <ArrowLeft className="h-4 w-4" /> Voltar para {categoryName}
+      </Link>
+
+      <section className="mt-5 rounded-3xl border border-border bg-card p-5 shadow-glow sm:p-8">
+        <span className="inline-block rounded-full border border-border bg-background/60 px-4 py-1 text-xs font-semibold tracking-widest text-primary-glow">
+          PAGAMENTO VIA PIX
+        </span>
+        <h1 className="mt-5 font-display text-3xl sm:text-4xl">FINALIZAR COMPRA</h1>
+        <p className="mt-2 text-sm text-muted-foreground">Confira o item e faça o Pix com o valor exato.</p>
+
+        <div className="mt-6 rounded-2xl border border-border bg-background/60 p-4">
+          <p className="text-xs font-semibold tracking-widest text-muted-foreground">{categoryName.toUpperCase()}</p>
+          <h2 className="mt-1 font-semibold leading-tight">{product.name}</h2>
+          <p className="mt-3 text-3xl font-bold text-primary-glow">{formatPrice(product.price)}</p>
+        </div>
+
+        <div className="mt-6">
+          <label htmlFor="pix-key" className="text-sm font-semibold">Sua chave Pix</label>
+          <div className="mt-2 rounded-2xl border border-border bg-background/60 p-4">
+            <code id="pix-key" className="block break-all text-sm leading-relaxed text-foreground">{PIX_KEY}</code>
+          </div>
+          <button
+            type="button"
+            onClick={copyPixKey}
+            className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-secondary px-4 py-3 text-sm font-bold text-secondary-foreground transition hover:bg-accent active:scale-[0.98]"
+          >
+            {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+            {copied ? "Chave copiada!" : "Copiar chave Pix"}
+          </button>
+        </div>
+
+        <a
+          href={paymentReceiptLink(product)}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-primary px-4 py-3.5 text-center text-sm font-bold text-primary-foreground shadow-glow transition active:scale-[0.98]"
+        >
+          <MessageCircle className="h-5 w-5 shrink-0" /> Já paguei, enviar comprovante
+        </a>
+        <p className="mt-4 flex items-start justify-center gap-2 text-center text-xs text-muted-foreground">
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary-glow" />
+          O WhatsApp abrirá com o nome e o valor do item. Envie a foto do comprovante na conversa.
+        </p>
+      </section>
+    </main>
+  );
+}

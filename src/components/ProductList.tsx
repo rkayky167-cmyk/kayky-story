@@ -1,14 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { MessageCircle, PackageOpen } from "lucide-react";
-import { fetchProducts, formatPrice, productsKey, whatsappLink, type Category } from "@/lib/products";
+import { ArrowRight, PackageOpen } from "lucide-react";
+import { fetchProducts, formatPrice, productsKey, type Category } from "@/lib/products";
 
 export function ProductList({ category, title }: { category: Category; title: string }) {
   const { data, isLoading, error } = useQuery({ queryKey: productsKey(category), queryFn: () => fetchProducts(category) });
   return (
     <main className="mx-auto max-w-6xl px-4 py-8">
       <h1 className="font-display text-3xl sm:text-5xl text-primary-glow">{title}</h1>
-      <p className="mt-2 text-muted-foreground">Toque em Comprar para fechar pelo WhatsApp.</p>
+      <p className="mt-2 text-muted-foreground">Toque em Comprar para pagar via Pix.</p>
       {isLoading && (
         <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
@@ -39,14 +39,13 @@ export function ProductList({ category, title }: { category: Category; title: st
               <div className="flex flex-1 flex-col gap-2 p-3">
                 <h2 className="line-clamp-2 font-semibold leading-tight">{p.name}</h2>
                 <p className="text-lg font-bold text-primary-glow">{formatPrice(p.price)}</p>
-                <a
-                  href={whatsappLink(p, category)}
-                  target="_blank"
-                  rel="noreferrer"
+                <Link
+                  to="/pagamento/$productId"
+                  params={{ productId: p.id }}
                   className="mt-auto inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-primary px-3 py-2.5 text-sm font-bold text-primary-foreground shadow-glow transition active:scale-95"
                 >
-                  <MessageCircle className="h-4 w-4" /> Comprar
-                </a>
+                  Comprar <ArrowRight className="h-4 w-4" />
+                </Link>
               </div>
             </article>
           ))}

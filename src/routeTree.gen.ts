@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as BasesRouteImport } from './routes/bases'
 import { Route as BrainrotsRouteImport } from './routes/brainrots'
+import { Route as PagamentoProductIdRouteImport } from './routes/pagamento.$productId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -34,18 +35,25 @@ const BrainrotsRoute = BrainrotsRouteImport.update({
   path: '/brainrots',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PagamentoProductIdRoute = PagamentoProductIdRouteImport.update({
+  id: '/pagamento/$productId',
+  path: '/pagamento/$productId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/bases': typeof BasesRoute
   '/brainrots': typeof BrainrotsRoute
+  '/pagamento/$productId': typeof PagamentoProductIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/bases': typeof BasesRoute
   '/brainrots': typeof BrainrotsRoute
+  '/pagamento/$productId': typeof PagamentoProductIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -53,13 +61,20 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/bases': typeof BasesRoute
   '/brainrots': typeof BrainrotsRoute
+  '/pagamento/$productId': typeof PagamentoProductIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/admin' | '/bases' | '/brainrots'
+  fullPaths: '/' | '/admin' | '/bases' | '/brainrots' | '/pagamento/$productId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/admin' | '/bases' | '/brainrots'
-  id: '__root__' | '/' | '/admin' | '/bases' | '/brainrots'
+  to: '/' | '/admin' | '/bases' | '/brainrots' | '/pagamento/$productId'
+  id:
+    | '__root__'
+    | '/'
+    | '/admin'
+    | '/bases'
+    | '/brainrots'
+    | '/pagamento/$productId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -67,6 +82,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   BasesRoute: typeof BasesRoute
   BrainrotsRoute: typeof BrainrotsRoute
+  PagamentoProductIdRoute: typeof PagamentoProductIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -99,6 +115,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BrainrotsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/pagamento/$productId': {
+      id: '/pagamento/$productId'
+      path: '/pagamento/$productId'
+      fullPath: '/pagamento/$productId'
+      preLoaderRoute: typeof PagamentoProductIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -107,6 +130,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   BasesRoute: BasesRoute,
   BrainrotsRoute: BrainrotsRoute,
+  PagamentoProductIdRoute: PagamentoProductIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
