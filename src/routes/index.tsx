@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Castle, Sparkles, ArrowRight } from "lucide-react";
-
+import { CustomerReviews } from "../components/CustomerReviews";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
