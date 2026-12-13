@@ -89,10 +89,10 @@ export function CustomerReviews() {
 
     setSubmitting(false);
 
-    if (error) {
+if (error) {
       setFeedback({
         type: "error",
-        text: "Não foi possível enviar sua avaliação agora. Tente novamente.",
+        text: `Erro ao enviar: ${error.message}`,
       });
       return;
     }
