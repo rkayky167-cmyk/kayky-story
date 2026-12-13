@@ -1,6 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { supabase } from "../integrations/supabase/client";
+import { createClient } from "@supabase/supabase-js";
 
+const supabase = createClient(
+  "COLE_AQUI_O_PROJECT_URL",
+  "COLE_AQUI_A_CHAVE_ANON_PUBLIC"
+);
 interface Review {
   id: string;
   nome: string;
