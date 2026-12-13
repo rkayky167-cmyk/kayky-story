@@ -1,10 +1,26 @@
 import React, { useEffect, useState } from "react";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-const supabase = createClient(
-  "COLE_AQUI_O_PROJECT_URL",
-  "COLE_AQUI_A_CHAVE_ANON_PUBLIC"
-);
+let supabaseInstance: SupabaseClient | null = null;
+
+function getSupabase() {
+  if (typeof window === "undefined") return null;
+  if (supabaseInstance) return supabaseInstance;
+
+  const url = import.meta.env.VITE_SUPABASE_URL;
+  const key =
+    import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+    import.meta.env.VITE_SUPABASE_ANON_KEY;
+
+  if (!url || !key) return null;
+
+  supabaseInstance = createClient(url, key, {
+    auth: { persistSession: false },
+  });
+
+  return supabaseInstance;
+}
+
 interface Review {
   id: string;
   nome: string;
@@ -37,6 +53,24 @@ function StarIcon({
   );
 }
 
+function formatDate(dateString?: string) {
+  if (!dateString) return "";
+  const parsed = new Date(dateString);
+  if (Number.isNaN(parsed.getTime())) return "";
+  return parsed.toLocaleDateString("pt-BR");
+}
+
+function getInitials(name?: string) {
+  if (!name) return "CL";
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "CL";
+  return parts
+    .map((part) => part[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+}
+
 export function CustomerReviews() {
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
@@ -53,20 +87,36 @@ export function CustomerReviews() {
   } | null>(null);
 
   useEffect(() => {
-    async function fetchReviews() {
-      const { data, error } = await supabase
-        .from("reviews")
-        .select("id, nome, nota, comentario, created_at")
-        .eq("aprovado", true)
-        .order("created_at", { ascending: false });
+    let active = true;
 
-      if (!error && data) {
-        setReviews(data);
+    async function fetchReviews() {
+      const client = getSupabase();
+      if (!client) {
+        if (active) setLoading(false);
+        return;
       }
-      setLoading(false);
+
+      try {
+        const { data, error } = await client
+          .from("reviews")
+          .select("id, nome, nota, comentario, created_at")
+          .eq("aprovado", true)
+          .order("created_at", { ascending: false });
+
+        if (active && !error && Array.isArray(data)) {
+          setReviews(data);
+        }
+      } catch {
+        // Ignora falhas de rede silenciosamente
+      } finally {
+        if (active) setLoading(false);
+      }
     }
 
     fetchReviews();
+    return () => {
+      active = false;
+    };
   }, []);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -81,9 +131,18 @@ export function CustomerReviews() {
       return;
     }
 
+    const client = getSupabase();
+    if (!client) {
+      setFeedback({
+        type: "error",
+        text: "Ligação com o banco de dados indisponível no momento.",
+      });
+      return;
+    }
+
     setSubmitting(true);
 
-    const { error } = await supabase.from("reviews").insert([
+    const { error } = await client.from("reviews").insert([
       {
         nome: nome.trim(),
         nota,
@@ -93,7 +152,7 @@ export function CustomerReviews() {
 
     setSubmitting(false);
 
-if (error) {
+    if (error) {
       setFeedback({
         type: "error",
         text: `Erro ao enviar: ${error.message}`,
@@ -112,14 +171,13 @@ if (error) {
   }
 
   const totalReviews = reviews.length;
-  const averageRating =
+  const numericAverage =
     totalReviews > 0
-      ? (
-          reviews.reduce((acc, item) => acc + item.nota, 0) / totalReviews
-        )
-          .toFixed(1)
-          .replace(".", ",")
-      : null;
+      ? reviews.reduce((acc, item) => acc + (Number(item.nota) || 5), 0) /
+        totalReviews
+      : 0;
+  const averageLabel =
+    totalReviews > 0 ? numericAverage.toFixed(1).replace(".", ",") : null;
 
   return (
     <section className="w-full py-16 px-4 sm:px-6 lg:px-8 mt-12 border-t border-border">
@@ -129,18 +187,18 @@ if (error) {
             Avaliações de Clientes
           </h2>
 
-          {totalReviews > 0 && averageRating ? (
+          {totalReviews > 0 && averageLabel ? (
             <div className="flex flex-col sm:flex-row items-center justify-center gap-2 text-sm sm:text-base text-muted-foreground mb-6">
               <div className="flex items-center gap-1">
                 {Array.from({ length: 5 }).map((_, i) => (
                   <StarIcon
                     key={i}
-                    filled={i < Math.round(Number(averageRating.replace(",", ".")))}
+                    filled={i < Math.round(numericAverage)}
                   />
                 ))}
               </div>
               <span className="font-semibold text-foreground">
-                {averageRating} de 5 estrelas
+                {averageLabel} de 5 estrelas
               </span>
               <span>
                 ({totalReviews} {totalReviews === 1 ? "avaliação" : "avaliações"})
@@ -258,13 +316,7 @@ if (error) {
         ) : (
           <div className="flex gap-4 overflow-x-auto pb-4 snap-x snap-mandatory md:grid md:grid-cols-2 lg:grid-cols-3 md:gap-6 md:overflow-visible md:pb-0">
             {reviews.map((review) => {
-              const initials = review.nome
-                .split(" ")
-                .map((n) => n[0])
-                .slice(0, 2)
-                .join("")
-                .toUpperCase();
-
+              const formattedDate = formatDate(review.created_at);
               return (
                 <div
                   key={review.id}
@@ -273,7 +325,7 @@ if (error) {
                   <div>
                     <div className="flex items-center gap-1 mb-4">
                       {Array.from({ length: 5 }).map((_, i) => (
-                        <StarIcon key={i} filled={i < review.nota} />
+                        <StarIcon key={i} filled={i < (Number(review.nota) || 5)} />
                       ))}
                     </div>
                     <p className="text-sm sm:text-base text-card-foreground/90 leading-relaxed mb-6">
@@ -283,15 +335,14 @@ if (error) {
 
                   <div className="flex items-center gap-3 pt-4 border-t border-border/60">
                     <div className="h-9 w-9 rounded-full bg-primary/15 text-primary font-bold flex items-center justify-center text-xs shrink-0">
-                      {initials || "CL"}
+                      {getInitials(review.nome)}
                     </div>
                     <div>
                       <p className="text-sm font-semibold text-card-foreground">
                         {review.nome}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        Compra verificada •{" "}
-                        {new Date(review.created_at).toLocaleDateString("pt-BR")}
+                        Compra verificada{formattedDate ? ` • ${formattedDate}` : ""}
                       </p>
                     </div>
                   </div>
