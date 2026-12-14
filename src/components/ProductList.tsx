@@ -1,6 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, PackageOpen } from "lucide-react";
+import { useState } from "react";
+import { ArrowRight, Check, PackageOpen, ShoppingCart } from "lucide-react";
+import { toast } from "sonner";
+import { useCart } from "@/lib/cart";
+import type { Product } from "@/lib/products";
 import { fetchProducts, formatPrice, productsKey, type Category } from "@/lib/products";
 
 export function ProductList({ category, title }: { category: Category; title: string }) {
@@ -39,10 +43,11 @@ export function ProductList({ category, title }: { category: Category; title: st
               <div className="flex flex-1 flex-col gap-2 p-3">
                 <h2 className="line-clamp-2 font-semibold leading-tight">{p.name}</h2>
                 <p className="text-lg font-bold text-primary-glow">{formatPrice(p.price)}</p>
+                <AddToCart p={p} />
                 <Link
                   to="/pagamento/$productId"
                   params={{ productId: p.id }}
-                  className="mt-auto inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-primary px-3 py-2.5 text-sm font-bold text-primary-foreground shadow-glow transition active:scale-95"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-primary px-3 py-2.5 text-sm font-bold text-primary-foreground shadow-glow transition active:scale-95"
                 >
                   Comprar <ArrowRight className="h-4 w-4" />
                 </Link>
@@ -52,5 +57,25 @@ export function ProductList({ category, title }: { category: Category; title: st
         </div>
       )}
     </main>
+  );
+}
+
+function AddToCart({ p }: { p: Product }) {
+  const { add } = useCart();
+  const [done, setDone] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        add({ id: p.id, name: p.name, category: p.category, price: p.price, imageSrc: p.imageSrc });
+        toast.success(`${p.name} adicionado ao carrinho`);
+        setDone(true);
+        setTimeout(() => setDone(false), 1200);
+      }}
+      className="mt-auto inline-flex items-center justify-center gap-2 rounded-xl border border-primary/60 bg-secondary px-3 py-2.5 text-sm font-bold text-secondary-foreground transition active:scale-95"
+    >
+      {done ? <Check className="h-4 w-4" /> : <ShoppingCart className="h-4 w-4" />}
+      {done ? "Adicionado!" : "Adicionar ao carrinho"}
+    </button>
   );
 }

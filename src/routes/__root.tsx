@@ -11,6 +11,8 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import { Toaster } from "@/components/ui/sonner";
+import { CartProvider } from "@/lib/cart";
+import { CartButton, CartDrawer } from "@/components/CartDrawer";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
@@ -127,15 +129,17 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <CartProvider>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <header className="sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur-md">
         <nav className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3">
           <Link to="/" className="font-display text-lg sm:text-xl">
             KAYKY <span className="text-primary-glow">STORY</span>
           </Link>
-          <div className="flex shrink-0 gap-1">
+          <div className="flex shrink-0 items-center gap-1">
             <Link to="/bases" className="rounded-full px-3 py-2 text-sm font-semibold text-muted-foreground" activeProps={{ className: "bg-primary text-primary-foreground" }}>Bases</Link>
             <Link to="/brainrots" className="rounded-full px-3 py-2 text-sm font-semibold text-muted-foreground" activeProps={{ className: "bg-primary text-primary-foreground" }}>Brainrots</Link>
+            <CartButton />
           </div>
         </nav>
       </header>
@@ -143,7 +147,9 @@ function RootComponent() {
       <footer className="mt-16 border-t border-border py-6 text-center text-xs text-muted-foreground">
         © KAYKY STORY · <Link to="/admin" className="underline">Painel</Link>
       </footer>
+      <CartDrawer />
       <Toaster />
+      </CartProvider>
     </QueryClientProvider>
   );
 }

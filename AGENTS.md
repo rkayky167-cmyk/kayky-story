@@ -32,3 +32,4 @@ use the editor.
 ## Project rules
 - Products live in one `products` table with a `category` column ('bases' | 'brainrots'); writes need the admin role (first signed-up user becomes admin via trigger). Why: single admin store, simple RLS.
 - Product photos live in the private `products` bucket (public buckets are blocked in this workspace); pages show them via signed URLs. Why: workspace policy.
+- Cart lives in browser localStorage (`kayky-cart`) via `CartProvider` in `src/lib/cart.tsx`; checkout reuses the Pix + WhatsApp flow at `/pagamento/carrinho`. Why: owner asked for localStorage cart, no paid services.
