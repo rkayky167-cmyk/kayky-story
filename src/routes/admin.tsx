@@ -13,6 +13,9 @@ import {
   Star,
   Package,
   MessageSquare,
+  ShoppingBag,
+  Copy,
+  CheckCircle2,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -185,36 +188,49 @@ function Login() {
 }
 
 function Manager() {
-  const [section, setSection] = useState<"produtos" | "avaliacoes">("produtos");
+  const [section, setSection] = useState<"produtos" | "pedidos" | "avaliacoes">("produtos");
 
   return (
     <>
-      <div className="mt-6 grid grid-cols-2 gap-2 rounded-2xl border border-border bg-card p-1">
+      <div className="mt-6 grid grid-cols-3 gap-1.5 rounded-2xl border border-border bg-card p-1">
         <button
           type="button"
           onClick={() => setSection("produtos")}
-          className={`inline-flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold transition ${
+          className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs sm:text-sm font-bold transition ${
             section === "produtos"
               ? "bg-secondary text-foreground"
               : "text-muted-foreground"
           }`}
         >
-          <Package className="h-4 w-4" /> Produtos & Estoque
+          <Package className="h-4 w-4 shrink-0" /> Estoque
+        </button>
+        <button
+          type="button"
+          onClick={() => setSection("pedidos")}
+          className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs sm:text-sm font-bold transition ${
+            section === "pedidos"
+              ? "bg-secondary text-foreground"
+              : "text-muted-foreground"
+          }`}
+        >
+          <ShoppingBag className="h-4 w-4 shrink-0" /> Pedidos
         </button>
         <button
           type="button"
           onClick={() => setSection("avaliacoes")}
-          className={`inline-flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold transition ${
+          className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs sm:text-sm font-bold transition ${
             section === "avaliacoes"
               ? "bg-secondary text-foreground"
               : "text-muted-foreground"
           }`}
         >
-          <MessageSquare className="h-4 w-4" /> Avaliações
+          <MessageSquare className="h-4 w-4 shrink-0" /> Avaliações
         </button>
       </div>
 
-      {section === "produtos" ? <ProductsManager /> : <ReviewsManager />}
+      {section === "produtos" && <ProductsManager />}
+      {section === "pedidos" && <OrdersManager />}
+      {section === "avaliacoes" && <ReviewsManager />}
     </>
   );
 }
@@ -556,6 +572,257 @@ function ProductAdminRow({
         </div>
       </div>
     </li>
+  );
+}
+
+interface OrderLineItem {
+  id: string;
+  name: string;
+  category: string;
+  price: number;
+  qty: number;
+}
+
+interface OrderRecord {
+  id: string;
+  codigo: string;
+  roblox_nick: string;
+  itens: OrderLineItem[];
+  total: number;
+  status: "pendente" | "entregue" | string;
+  created_at: string;
+}
+
+function OrdersManager() {
+  const qc = useQueryClient();
+  const [orders, setOrders] = useState<OrderRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState<"todos" | "pendente" | "entregue">("todos");
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  async function loadOrders() {
+    setLoading(true);
+    const { data, error } = await (supabase as any)
+      .from("orders")
+      .select("id, codigo, roblox_nick, itens, total, status, created_at")
+      .order("created_at", { ascending: false });
+
+    if (!error && Array.isArray(data)) {
+      setOrders(data);
+    }
+    setLoading(false);
+  }
+
+  useEffect(() => {
+    loadOrders();
+  }, []);
+
+  async function confirmDelivery(order: OrderRecord) {
+    setBusyId(order.id);
+
+    const itemsList = Array.isArray(order.itens) ? order.itens : [];
+    for (const item of itemsList) {
+      if (!item?.id) continue;
+      const { data: prod } = await (supabase as any)
+        .from("products")
+        .select("estoque")
+        .eq("id", item.id)
+        .maybeSingle();
+
+      if (prod && typeof prod.estoque === "number") {
+        const nextStock = Math.max(0, prod.estoque - Number(item.qty || 1));
+        await (supabase as any)
+          .from("products")
+          .update({ estoque: nextStock })
+          .eq("id", item.id);
+      }
+    }
+
+    const { error } = await (supabase as any)
+      .from("orders")
+      .update({ status: "entregue" })
+      .eq("id", order.id);
+
+    setBusyId(null);
+
+    if (error) {
+      toast.error("Erro ao confirmar entrega");
+      return;
+    }
+
+    toast.success(`Pedido #${order.codigo} entregue e estoque descontado!`);
+    qc.invalidateQueries({ queryKey: productsKey("bases") });
+    qc.invalidateQueries({ queryKey: productsKey("brainrots") });
+    loadOrders();
+  }
+
+  async function deleteOrder(id: string) {
+    if (!confirm("Excluir este pedido do histórico?")) return;
+    const { error } = await (supabase as any).from("orders").delete().eq("id", id);
+    if (error) {
+      toast.error("Erro ao excluir pedido");
+      return;
+    }
+    toast.success("Pedido excluído");
+    loadOrders();
+  }
+
+  function copyNick(nick: string) {
+    navigator.clipboard.writeText(nick).then(
+      () => toast.success(`Nick @${nick} copiado!`),
+      () => toast.error("Não foi possível copiar o nick")
+    );
+  }
+
+  const filteredOrders = orders.filter((o) =>
+    filter === "todos" ? true : o.status === filter
+  );
+
+  const pendingCount = orders.filter((o) => o.status === "pendente").length;
+
+  return (
+    <div className="mt-6 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex gap-1.5">
+          {(
+            [
+              { id: "todos", label: `Todos (${orders.length})` },
+              { id: "pendente", label: `Pendentes (${pendingCount})` },
+              { id: "entregue", label: "Entregues" },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setFilter(tab.id)}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                filter === tab.id
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-card border border-border text-muted-foreground"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          onClick={loadOrders}
+          className="text-xs font-semibold text-primary-glow hover:underline"
+        >
+          Atualizar lista
+        </button>
+      </div>
+
+      {loading ? (
+        <p className="py-8 text-center text-sm text-muted-foreground">
+          Carregando histórico de pedidos...
+        </p>
+      ) : filteredOrders.length === 0 ? (
+        <p className="py-8 text-center text-sm text-muted-foreground">
+          Nenhum pedido nesta categoria.
+        </p>
+      ) : (
+        <div className="space-y-3">
+          {filteredOrders.map((order) => {
+            const isDelivered = order.status === "entregue";
+            const dateLabel = new Date(order.created_at).toLocaleString("pt-BR", {
+              day: "2-digit",
+              month: "2-digit",
+              hour: "2-digit",
+              minute: "2-digit",
+            });
+
+            return (
+              <div
+                key={order.id}
+                className="rounded-2xl border border-border bg-card p-4 space-y-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="font-display text-lg text-primary-glow">
+                      #{order.codigo}
+                    </span>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                        isDelivered
+                          ? "bg-emerald-500/15 text-emerald-400"
+                          : "bg-amber-500/15 text-amber-400"
+                      }`}
+                    >
+                      {isDelivered ? "Entregue" : "Aguardando entrega"}
+                    </span>
+                  </div>
+                  <span className="text-xs text-muted-foreground">{dateLabel}</span>
+                </div>
+
+                <div className="flex items-center justify-between rounded-xl border border-border/70 bg-background/60 px-3 py-2">
+                  <div className="text-sm">
+                    <span className="text-muted-foreground">Roblox: </span>
+                    <strong className="text-foreground">@{order.roblox_nick}</strong>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => copyNick(order.roblox_nick)}
+                    className="inline-flex items-center gap-1 rounded-lg bg-secondary px-2.5 py-1 text-xs font-semibold hover:bg-accent"
+                  >
+                    <Copy className="h-3.5 w-3.5" /> Copiar nick
+                  </button>
+                </div>
+
+                <ul className="space-y-1 text-sm">
+                  {(order.itens ?? []).map((item, idx) => (
+                    <li
+                      key={`${order.id}-${idx}`}
+                      className="flex items-center justify-between text-muted-foreground"
+                    >
+                      <span>
+                        <strong className="text-foreground">{item.qty}x</strong>{" "}
+                        {item.name}
+                      </span>
+                      <span>{formatPrice(Number(item.price) * Number(item.qty || 1))}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2.5">
+                  <div>
+                    <span className="text-xs text-muted-foreground">Total: </span>
+                    <span className="text-base font-bold text-primary-glow">
+                      {formatPrice(Number(order.total))}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {!isDelivered && (
+                      <button
+                        type="button"
+                        disabled={busyId === order.id}
+                        onClick={() => confirmDelivery(order)}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-500 disabled:opacity-50"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        {busyId === order.id
+                          ? "Confirmando..."
+                          : "Confirmar Entrega"}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => deleteOrder(order.id)}
+                      className="inline-flex items-center gap-1 rounded-xl border border-destructive/40 px-2.5 py-1.5 text-xs font-semibold text-destructive hover:bg-destructive/10"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }
 
