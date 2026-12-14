@@ -13,7 +13,6 @@ import { useEffect, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { CartProvider } from "@/lib/cart";
 import { CartButton, CartDrawer } from "@/components/CartDrawer";
-import { LiveChat } from "@/components/LiveChat";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
@@ -139,10 +138,9 @@ function RootComponent() {
         </header>
         <Outlet />
         <footer className="mt-16 border-t border-border py-6 text-center text-xs text-muted-foreground">
-          © KAYKY STORY · <Link to="/admin" className="underline">Painel</Link>
+          © KAYKY STORY · <Link to={"/chat" as any} className="underline">Chat do Pedido</Link> · <Link to="/admin" className="underline">Painel</Link>
         </footer>
         <CartDrawer />
-        <LiveChat />
         <Toaster />
       </CartProvider>
     </QueryClientProvider>
