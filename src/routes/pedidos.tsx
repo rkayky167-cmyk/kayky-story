@@ -76,7 +76,7 @@ function OrdersPage() {
     }
   }, []);
 
-async function loadOrders(nick: string, silent = false) {
+  async function loadOrders(nick: string, silent = false) {
     if (!nick) return;
     if (!silent) setLoadingOrders(true);
     const { data, error } = await (supabase as any).rpc("get_orders_by_nick", { p_nick: nick });
@@ -98,7 +98,7 @@ async function loadOrders(nick: string, silent = false) {
     }
   }
 
-useEffect(() => {
+  useEffect(() => {
     if (!activeNick) return;
     loadOrders(activeNick);
     loadMessages(activeNick);
@@ -113,13 +113,6 @@ useEffect(() => {
 
     return () => clearInterval(timer);
   }, [activeNick, selectedOrder]);
-    const timer = setInterval(() => {
-      loadOrders(activeNick, true);
-      loadMessages(activeNick);
-    }, 4000);
-
-    return () => clearInterval(timer);
-  }, [activeNick]);
 
   useEffect(() => {
     if (selectedOrder) {
