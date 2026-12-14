@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Castle, Sparkles, ArrowRight } from "lucide-react";
 import { CustomerReviews } from "../components/CustomerReviews";
+import { OrderTracker } from "../components/OrderTracker";
+
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
@@ -51,6 +53,7 @@ function Index() {
           </Link>
         ))}
       </section>
+      <OrderTracker />
       <CustomerReviews />
     </main>
   );
