@@ -42,6 +42,34 @@ export type Database = {
         }
         Relationships: []
       }
+      reviews: {
+        Row: {
+          aprovado: boolean
+          comentario: string
+          created_at: string
+          id: string
+          nome: string
+          nota: number
+        }
+        ComputedFields: never
+        Insert: {
+          aprovado?: boolean
+          comentario: string
+          created_at?: string
+          id?: string
+          nome: string
+          nota: number
+        }
+        Update: {
+          aprovado?: boolean
+          comentario?: string
+          created_at?: string
+          id?: string
+          nome?: string
+          nota?: number
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           id: string
