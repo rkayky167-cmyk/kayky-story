@@ -13,6 +13,7 @@ import { useEffect, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { CartProvider } from "@/lib/cart";
 import { CartButton, CartDrawer } from "@/components/CartDrawer";
+import { LiveChat } from "@/components/LiveChat";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
@@ -78,9 +79,6 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
-    // Replace these placeholders with the app's name and description when first building the app.
-    // Each content route, / included, must still set its own head(). Never add og:image or
-    // twitter:image here: every page without its own would inherit the root's preview image.
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
@@ -94,10 +92,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:site", content: "@Lovable" },
     ],
     links: [
-      {
-        rel: "stylesheet",
-        href: appCss,
-      },
+      { rel: "stylesheet", href: appCss },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Bungee&family=Inter:wght@400;600;700&display=swap" },
@@ -130,26 +125,27 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <CartProvider>
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <header className="sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur-md">
-        <nav className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3">
-          <Link to="/" className="font-display text-lg sm:text-xl">
-            KAYKY <span className="text-primary-glow">STORY</span>
-          </Link>
-          <div className="flex shrink-0 items-center gap-1">
-            <Link to="/bases" className="rounded-full px-3 py-2 text-sm font-semibold text-muted-foreground" activeProps={{ className: "bg-primary text-primary-foreground" }}>Bases</Link>
-            <Link to="/brainrots" className="rounded-full px-3 py-2 text-sm font-semibold text-muted-foreground" activeProps={{ className: "bg-primary text-primary-foreground" }}>Brainrots</Link>
-            <CartButton />
-          </div>
-        </nav>
-      </header>
-      <Outlet />
-      <footer className="mt-16 border-t border-border py-6 text-center text-xs text-muted-foreground">
-        © KAYKY STORY · <Link to="/admin" className="underline">Painel</Link>
-      </footer>
-      <CartDrawer />
-      <Toaster />
+        <header className="sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur-md">
+          <nav className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3">
+            <Link to="/" className="font-display text-lg sm:text-xl">
+              KAYKY <span className="text-primary-glow">STORY</span>
+            </Link>
+            <div className="flex shrink-0 items-center gap-1">
+              <Link to="/bases" className="rounded-full px-3 py-2 text-sm font-semibold text-muted-foreground" activeProps={{ className: "bg-primary text-primary-foreground" }}>Bases</Link>
+              <Link to="/brainrots" className="rounded-full px-3 py-2 text-sm font-semibold text-muted-foreground" activeProps={{ className: "bg-primary text-primary-foreground" }}>Brainrots</Link>
+              <CartButton />
+            </div>
+          </nav>
+        </header>
+        <Outlet />
+        <footer className="mt-16 border-t border-border py-6 text-center text-xs text-muted-foreground">
+          © KAYKY STORY · <Link to="/admin" className="underline">Painel</Link>
+        </footer>
+        <CartDrawer />
+        <LiveChat />
+        <Toaster />
       </CartProvider>
     </QueryClientProvider>
   );
 }
+// FIM DO ROOT
