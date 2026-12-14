@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import {
   Trash2, LogOut, Upload, Plus, Minus, Check, Star, Package,
   MessageSquare, ShoppingBag, Copy, CheckCircle2, DollarSign,
-  Clock, TrendingUp,
+  Clock, TrendingUp, Pencil, X, ImagePlus,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchProducts, formatPrice, productsKey, type Category, type Product } from "@/lib/products";
@@ -161,7 +161,7 @@ function ProductsManager() {
     qc.invalidateQueries({ queryKey: productsKey(cat) });
   }
 
-  async function updateProduct(id: string, updates: { price?: number; estoque?: number }) {
+  async function updateProduct(id: string, updates: { name?: string; price?: number; estoque?: number; image_url?: string | null }) {
     const { error } = await (supabase as any).from("products").update(updates).eq("id", id);
     if (error) return toast.error("Erro ao atualizar produto");
     toast.success("Produto atualizado!");
@@ -205,32 +205,52 @@ function ProductsManager() {
       </div>
       <ul className="mt-4 space-y-3">
         {filtered.length === 0 && <li className="py-6 text-center text-sm text-muted-foreground">Nenhum item encontrado.</li>}
-        {filtered.map((p) => <ProductRow key={p.id} product={p} onUpdate={updateProduct} onRemove={remove} />)}
+        {filtered.map((p) => <ProductRow key={p.id} category={cat} product={p} onUpdate={updateProduct} onRemove={remove} />)}
       </ul>
     </>
   );
 }
 
-function ProductRow({ product, onUpdate, onRemove }: {
+function ProductRow({ category, product, onUpdate, onRemove }: {
+  category: Category;
   product: Product;
-  onUpdate: (id: string, updates: { price?: number; estoque?: number }) => Promise<unknown>;
+  onUpdate: (id: string, updates: { name?: string; price?: number; estoque?: number; image_url?: string | null }) => Promise<unknown>;
   onRemove: (id: string, path: string | null) => Promise<unknown>;
 }) {
+  const [editing, setEditing] = useState(false);
+  const [nameInput, setNameInput] = useState(product.name);
+  const [newPhoto, setNewPhoto] = useState<File | null>(null);
   const [priceInput, setPriceInput] = useState(product.price.toFixed(2).replace(".", ","));
   const [stockInput, setStockInput] = useState(String(product.estoque));
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
+    setNameInput(product.name);
     setPriceInput(product.price.toFixed(2).replace(".", ","));
     setStockInput(String(product.estoque));
-  }, [product.price, product.estoque]);
+    setNewPhoto(null);
+  }, [product]);
 
   async function saveChanges() {
+    const cleanName = nameInput.trim();
     const parsedPrice = Number(priceInput.replace(",", "."));
     const parsedStock = Math.max(0, Math.floor(Number(stockInput) || 0));
+    if (!cleanName) return toast.error("O nome não pode ficar vazio");
     if (!Number.isFinite(parsedPrice) || parsedPrice < 0) return toast.error("Preço inválido");
+
     setSaving(true);
-    await onUpdate(product.id, { price: parsedPrice, estoque: parsedStock });
+    let nextImage = product.image_url;
+    if (newPhoto) {
+      const path = `${category}/${crypto.randomUUID()}-${newPhoto.name.replace(/[^\w.-]/g, "_")}`;
+      const { error } = await supabase.storage.from("products").upload(path, newPhoto);
+      if (error) { setSaving(false); return toast.error("Falha ao enviar a nova foto"); }
+      if (product.image_url) await supabase.storage.from("products").remove([product.image_url]);
+      nextImage = path;
+    }
+
+    await onUpdate(product.id, { name: cleanName, price: parsedPrice, estoque: parsedStock, image_url: nextImage });
+    setNewPhoto(null);
+    setEditing(false);
     setSaving(false);
   }
 
@@ -257,10 +277,27 @@ function ProductRow({ product, onUpdate, onRemove }: {
             </span>
           </div>
         </div>
-        <button type="button" onClick={() => onRemove(product.id, product.image_url)} className="rounded-xl p-2.5 text-destructive hover:bg-destructive/10">
-          <Trash2 className="h-5 w-5" />
-        </button>
+        <div className="flex items-center gap-1">
+          <button type="button" onClick={() => setEditing((v) => !v)} title="Editar nome e foto" className={`rounded-xl p-2.5 ${editing ? "bg-primary/20 text-primary-glow" : "text-muted-foreground hover:bg-secondary"}`}>
+            {editing ? <X className="h-5 w-5" /> : <Pencil className="h-5 w-5" />}
+          </button>
+          <button type="button" onClick={() => onRemove(product.id, product.image_url)} className="rounded-xl p-2.5 text-destructive hover:bg-destructive/10">
+            <Trash2 className="h-5 w-5" />
+          </button>
+        </div>
       </div>
+
+      {editing && (
+        <div className="space-y-2.5 rounded-xl border border-primary/30 bg-background/60 p-3">
+          <input type="text" value={nameInput} onChange={(e) => setNameInput(e.target.value)} placeholder="Nome do item" className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-hidden focus:border-primary" />
+          <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-input bg-background px-3 py-2 text-xs text-muted-foreground hover:border-primary">
+            <ImagePlus className="h-4 w-4 shrink-0 text-primary" />
+            <span className="truncate">{newPhoto ? newPhoto.name : "Trocar foto (opcional)"}</span>
+            <input type="file" accept="image/*" className="hidden" onChange={(e) => setNewPhoto(e.target.files?.[0] ?? null)} />
+          </label>
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2.5">
         <div className="flex items-center gap-1.5">
           <button type="button" disabled={saving || isOut} onClick={() => stepStock(-1)} className="flex h-8 w-8 items-center justify-center rounded-lg border border-input bg-background disabled:opacity-40"><Minus className="h-3.5 w-3.5" /></button>
