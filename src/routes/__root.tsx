@@ -9,6 +9,7 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
+import { Home } from "lucide-react";
 
 import { Toaster } from "@/components/ui/sonner";
 import { CartProvider } from "@/lib/cart";
@@ -125,13 +126,34 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <CartProvider>
         <header className="sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur-md">
-          <nav className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3">
-            <Link to="/" className="font-display text-lg sm:text-xl">
+          <nav className="mx-auto flex max-w-6xl items-center justify-between gap-1.5 px-3 py-3 sm:px-4">
+            <Link to="/" className="shrink-0 font-display text-base sm:text-xl">
               KAYKY <span className="text-primary-glow">STORY</span>
             </Link>
             <div className="flex shrink-0 items-center gap-1">
-              <Link to="/bases" className="rounded-full px-3 py-2 text-sm font-semibold text-muted-foreground" activeProps={{ className: "bg-primary text-primary-foreground" }}>Bases</Link>
-              <Link to="/brainrots" className="rounded-full px-3 py-2 text-sm font-semibold text-muted-foreground" activeProps={{ className: "bg-primary text-primary-foreground" }}>Brainrots</Link>
+              <Link
+                to="/"
+                activeOptions={{ exact: true }}
+                className="inline-flex items-center gap-1 rounded-full px-2.5 py-2 text-xs font-semibold text-muted-foreground sm:px-3 sm:text-sm"
+                activeProps={{ className: "bg-primary text-primary-foreground" }}
+              >
+                <Home className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                <span>Home</span>
+              </Link>
+              <Link
+                to="/bases"
+                className="rounded-full px-2.5 py-2 text-xs font-semibold text-muted-foreground sm:px-3 sm:text-sm"
+                activeProps={{ className: "bg-primary text-primary-foreground" }}
+              >
+                Bases
+              </Link>
+              <Link
+                to="/brainrots"
+                className="rounded-full px-2.5 py-2 text-xs font-semibold text-muted-foreground sm:px-3 sm:text-sm"
+                activeProps={{ className: "bg-primary text-primary-foreground" }}
+              >
+                Brainrots
+              </Link>
               <CartButton />
             </div>
           </nav>
@@ -141,7 +163,7 @@ function RootComponent() {
           © KAYKY STORY · <Link to={"/chat" as any} className="underline">Chat do Pedido</Link> · <Link to="/admin" className="underline">Painel</Link>
         </footer>
         <CartDrawer />
-        <Toaster />
+        <Toaster position="top-center" />
       </CartProvider>
     </QueryClientProvider>
   );
