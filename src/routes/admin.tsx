@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Session } from "@supabase/supabase-js";
 import { toast } from "sonner";
@@ -30,21 +30,56 @@ function Admin() {
   const [ready, setReady] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [checkingRole, setCheckingRole] = useState(false);
+  const verifiedUserIdRef = useRef<string | null>(null);
 
   useEffect(() => {
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
-    supabase.auth.getSession().then(({ data }) => { setSession(data.session); setReady(true); });
+    const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
+      if (event === "TOKEN_REFRESHED" && s) {
+        setSession(s);
+        return;
+      }
+      setSession(s);
+      if (!s) {
+        verifiedUserIdRef.current = null;
+        setIsAdmin(false);
+      }
+    });
+
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+      setReady(true);
+    });
+
     return () => sub.subscription.unsubscribe();
   }, []);
 
+  const userId = session?.user?.id ?? null;
+
   useEffect(() => {
-    if (!session) { setIsAdmin(false); return; }
-    setCheckingRole(true);
-    supabase.from("user_roles").select("role").eq("user_id", session.user.id).eq("role", "admin").then(({ data }) => {
-      setIsAdmin((data ?? []).length > 0);
+    if (!userId) {
+      verifiedUserIdRef.current = null;
+      setIsAdmin(false);
       setCheckingRole(false);
-    });
-  }, [session]);
+      return;
+    }
+
+    if (verifiedUserIdRef.current === userId) {
+      return;
+    }
+
+    setCheckingRole(true);
+    supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", userId)
+      .eq("role", "admin")
+      .then(({ data }) => {
+        const ok = (data ?? []).length > 0;
+        if (ok) verifiedUserIdRef.current = userId;
+        setIsAdmin(ok);
+        setCheckingRole(false);
+      });
+  }, [userId]);
 
   if (!ready || checkingRole) return null;
   if (!session) return <Login />;
@@ -56,7 +91,13 @@ function Admin() {
           <span className="text-xs font-semibold uppercase tracking-wider text-primary-glow">Acesso Exclusivo do Administrador</span>
           <h1 className="font-display text-3xl">PAINEL DE CONTROLE</h1>
         </div>
-        <button onClick={() => supabase.auth.signOut()} className="inline-flex shrink-0 items-center gap-2 rounded-full bg-secondary px-4 py-2 text-sm font-semibold">
+        <button
+          onClick={() => {
+            verifiedUserIdRef.current = null;
+            supabase.auth.signOut();
+          }}
+          className="inline-flex shrink-0 items-center gap-2 rounded-full bg-secondary px-4 py-2 text-sm font-semibold"
+        >
           <LogOut className="h-4 w-4" /> Sair
         </button>
       </div>
@@ -103,8 +144,22 @@ function Login() {
   );
 }
 
+type AdminSection = "produtos" | "pedidos" | "chat" | "avaliacoes";
+
 function Manager() {
-  const [section, setSection] = useState<"produtos" | "pedidos" | "chat" | "avaliacoes">("produtos");
+  const [section, setSection] = useState<AdminSection>(() => {
+    const saved = sessionStorage.getItem("ks_admin_section");
+    if (saved === "produtos" || saved === "pedidos" || saved === "chat" || saved === "avaliacoes") {
+      return saved;
+    }
+    return "produtos";
+  });
+
+  function changeSection(next: AdminSection) {
+    setSection(next);
+    sessionStorage.setItem("ks_admin_section", next);
+  }
+
   const tabs = [
     { id: "produtos" as const, label: "Estoque", Icon: Package },
     { id: "pedidos" as const, label: "Pedidos", Icon: ShoppingBag },
@@ -116,7 +171,7 @@ function Manager() {
     <>
       <div className="mt-6 grid grid-cols-4 gap-1 rounded-2xl border border-border bg-card p-1">
         {tabs.map(({ id, label, Icon }) => (
-          <button key={id} type="button" onClick={() => setSection(id)} className={`inline-flex items-center justify-center gap-1 rounded-xl py-2.5 text-xs sm:text-sm font-bold transition ${section === id ? "bg-secondary text-foreground" : "text-muted-foreground"}`}>
+          <button key={id} type="button" onClick={() => changeSection(id)} className={`inline-flex items-center justify-center gap-1 rounded-xl py-2.5 text-xs sm:text-sm font-bold transition ${section === id ? "bg-secondary text-foreground" : "text-muted-foreground"}`}>
             <Icon className="h-4 w-4 shrink-0" /> {label}
           </button>
         ))}
@@ -130,15 +185,28 @@ function Manager() {
 }
 
 function ProductsManager() {
-  const [cat, setCat] = useState<Category>("bases");
+  const [cat, setCat] = useState<Category>(() => {
+    const saved = sessionStorage.getItem("ks_admin_cat");
+    return saved === "brainrots" ? "brainrots" : "bases";
+  });
   const [search, setSearch] = useState("");
   const qc = useQueryClient();
-  const { data } = useQuery({ queryKey: productsKey(cat), queryFn: () => fetchProducts(cat) });
+  const { data } = useQuery({
+    queryKey: productsKey(cat),
+    queryFn: () => fetchProducts(cat),
+    refetchOnWindowFocus: false,
+    staleTime: 1000 * 60 * 5,
+  });
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
   const [estoque, setEstoque] = useState("1");
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
+
+  function changeCat(next: Category) {
+    setCat(next);
+    sessionStorage.setItem("ks_admin_cat", next);
+  }
 
   async function add(e: FormEvent) {
     e.preventDefault();
@@ -185,7 +253,7 @@ function ProductsManager() {
     <>
       <div className="mt-4 grid grid-cols-2 gap-2 rounded-2xl bg-card p-1">
         {(["bases", "brainrots"] as const).map((c) => (
-          <button key={c} onClick={() => setCat(c)} className={`rounded-xl py-3 font-bold transition ${cat === c ? "bg-gradient-primary text-primary-foreground shadow-glow" : "text-muted-foreground"}`}>{c.toUpperCase()}</button>
+          <button key={c} onClick={() => changeCat(c)} className={`rounded-xl py-3 font-bold transition ${cat === c ? "bg-gradient-primary text-primary-foreground shadow-glow" : "text-muted-foreground"}`}>{c.toUpperCase()}</button>
         ))}
       </div>
       <form onSubmit={add} className="mt-4 space-y-3 rounded-3xl border border-border bg-card p-5">
@@ -447,7 +515,10 @@ function ChatManager() {
 
   useEffect(() => {
     loadChats();
-    const timer = setInterval(loadChats, 4000);
+    const timer = setInterval(() => {
+      if (document.hidden) return;
+      loadChats();
+    }, 5000);
     return () => clearInterval(timer);
   }, []);
 
