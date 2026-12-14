@@ -76,12 +76,16 @@ function OrdersPage() {
     }
   }, []);
 
-  async function loadOrders(nick: string, silent = false) {
+async function loadOrders(nick: string, silent = false) {
     if (!nick) return;
     if (!silent) setLoadingOrders(true);
     const { data, error } = await (supabase as any).rpc("get_orders_by_nick", { p_nick: nick });
     if (!silent) setLoadingOrders(false);
-    if (!error && Array.isArray(data)) {
+    if (error) {
+      if (!silent) toast.error(`Erro ao buscar pedidos: ${error.message}`);
+      return;
+    }
+    if (Array.isArray(data)) {
       setOrders(data);
     }
   }
