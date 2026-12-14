@@ -3,18 +3,34 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Session } from "@supabase/supabase-js";
 import { toast } from "sonner";
-import { Trash2, LogOut, Upload } from "lucide-react";
+import {
+  Trash2,
+  LogOut,
+  Upload,
+  Plus,
+  Minus,
+  Check,
+  Star,
+  Package,
+  MessageSquare,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { fetchProducts, formatPrice, productsKey, type Category } from "@/lib/products";
+import {
+  fetchProducts,
+  formatPrice,
+  productsKey,
+  type Category,
+  type Product,
+} from "@/lib/products";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({
     meta: [
-      { title: "Painel — KAYKY STORY" },
-      { name: "description", content: "Painel do dono da loja." },
-      { name: "robots", content: "noindex" },
-      { property: "og:title", content: "Painel — KAYKY STORY" },
-      { property: "og:description", content: "Painel do dono da loja." },
+      { title: "Painel Exclusivo — KAYKY STORY" },
+      { name: "description", content: "Área restrita ao administrador da loja." },
+      { name: "robots", content: "noindex, nofollow" },
+      { property: "og:title", content: "Painel Exclusivo — KAYKY STORY" },
+      { property: "og:description", content: "Área restrita ao administrador da loja." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -22,37 +38,73 @@ export const Route = createFileRoute("/admin")({
   component: Admin,
 });
 
-const inputCls = "w-full rounded-xl border border-input bg-background px-4 py-3 text-base outline-hidden focus:border-primary";
-const btnCls = "inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-primary px-4 py-3 font-bold text-primary-foreground shadow-glow transition active:scale-95 disabled:opacity-60";
+const inputCls =
+  "w-full rounded-xl border border-input bg-background px-4 py-3 text-base outline-hidden focus:border-primary";
+const btnCls =
+  "inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-primary px-4 py-3 font-bold text-primary-foreground shadow-glow transition active:scale-95 disabled:opacity-60";
 
 function Admin() {
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [checkingRole, setCheckingRole] = useState(false);
 
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
-    supabase.auth.getSession().then(({ data }) => { setSession(data.session); setReady(true); });
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+      setReady(true);
+    });
     return () => sub.subscription.unsubscribe();
   }, []);
 
   useEffect(() => {
-    if (!session) { setIsAdmin(false); return; }
-    supabase.from("user_roles").select("role").eq("user_id", session.user.id).eq("role", "admin")
-      .then(({ data }) => setIsAdmin((data ?? []).length > 0));
+    if (!session) {
+      setIsAdmin(false);
+      return;
+    }
+    setCheckingRole(true);
+    supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", session.user.id)
+      .eq("role", "admin")
+      .then(({ data }) => {
+        setIsAdmin((data ?? []).length > 0);
+        setCheckingRole(false);
+      });
   }, [session]);
 
-  if (!ready) return null;
+  if (!ready || checkingRole) return null;
   if (!session) return <Login />;
+
   return (
     <main className="mx-auto max-w-3xl px-4 py-8">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="font-display text-3xl">PAINEL</h1>
-        <button onClick={() => supabase.auth.signOut()} className="inline-flex shrink-0 items-center gap-2 rounded-full bg-secondary px-4 py-2 text-sm font-semibold">
+        <div>
+          <span className="text-xs font-semibold uppercase tracking-wider text-primary-glow">
+            Acesso Exclusivo do Administrador
+          </span>
+          <h1 className="font-display text-3xl">PAINEL DE CONTROLE</h1>
+        </div>
+        <button
+          onClick={() => supabase.auth.signOut()}
+          className="inline-flex shrink-0 items-center gap-2 rounded-full bg-secondary px-4 py-2 text-sm font-semibold"
+        >
           <LogOut className="h-4 w-4" /> Sair
         </button>
       </div>
-      {isAdmin ? <Manager /> : <p className="mt-6 text-muted-foreground">Esta conta não é de administrador.</p>}
+
+      {isAdmin ? (
+        <Manager />
+      ) : (
+        <div className="mt-8 rounded-3xl border border-destructive/40 bg-card p-6 text-center">
+          <p className="font-semibold text-destructive">Acesso Restrito</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Esta conta não possui permissão de administrador.
+          </p>
+        </div>
+      )}
     </main>
   );
 }
@@ -62,23 +114,69 @@ function Login() {
   const [password, setPassword] = useState("");
   const [mode, setMode] = useState<"in" | "up">("in");
   const [busy, setBusy] = useState(false);
+
   async function submit(e: FormEvent) {
-    e.preventDefault(); setBusy(true);
-    const { error } = mode === "in"
-      ? await supabase.auth.signInWithPassword({ email, password })
-      : await supabase.auth.signUp({ email, password, options: { emailRedirectTo: `${window.location.origin}/admin` } });
+    e.preventDefault();
+    setBusy(true);
+    const { error } =
+      mode === "in"
+        ? await supabase.auth.signInWithPassword({ email, password })
+        : await supabase.auth.signUp({
+            email,
+            password,
+            options: { emailRedirectTo: `${window.location.origin}/admin` },
+          });
     setBusy(false);
-    if (error) toast.error(error.message === "Invalid login credentials" ? "E-mail ou senha incorretos" : error.message);
-    else if (mode === "up") toast.success("Conta criada! Confirme pelo link enviado ao seu e-mail.");
+    if (error)
+      toast.error(
+        error.message === "Invalid login credentials"
+          ? "E-mail ou senha incorretos"
+          : error.message
+      );
+    else if (mode === "up")
+      toast.success("Conta criada! Confirme pelo link enviado ao seu e-mail.");
   }
+
   return (
     <main className="mx-auto max-w-sm px-4 py-12">
-      <h1 className="font-display text-3xl text-center">PAINEL DO DONO</h1>
-      <form onSubmit={submit} className="mt-8 space-y-3 rounded-3xl border border-border bg-card p-6">
-        <input className={inputCls} type="email" required placeholder="E-mail" aria-label="E-mail" value={email} onChange={(e) => setEmail(e.target.value)} />
-        <input className={inputCls} type="password" required minLength={6} placeholder="Senha" aria-label="Senha" value={password} onChange={(e) => setPassword(e.target.value)} />
-        <button className={btnCls} disabled={busy}>{mode === "in" ? "Entrar" : "Criar conta"}</button>
-        <button type="button" onClick={() => setMode(mode === "in" ? "up" : "in")} className="w-full text-sm text-muted-foreground">
+      <p className="text-center text-xs font-semibold uppercase tracking-widest text-primary-glow">
+        Área Restrita
+      </p>
+      <h1 className="mt-1 font-display text-3xl text-center">PAINEL DO ADMIN</h1>
+      <p className="mt-2 text-center text-xs text-muted-foreground">
+        Exclusivo para o administrador da KAYKY STORY.
+      </p>
+      <form
+        onSubmit={submit}
+        className="mt-6 space-y-3 rounded-3xl border border-border bg-card p-6"
+      >
+        <input
+          className={inputCls}
+          type="email"
+          required
+          placeholder="E-mail do administrador"
+          aria-label="E-mail"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+        <input
+          className={inputCls}
+          type="password"
+          required
+          minLength={6}
+          placeholder="Senha"
+          aria-label="Senha"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+        <button className={btnCls} disabled={busy}>
+          {mode === "in" ? "Entrar no Painel" : "Criar conta"}
+        </button>
+        <button
+          type="button"
+          onClick={() => setMode(mode === "in" ? "up" : "in")}
+          className="w-full text-sm text-muted-foreground"
+        >
           {mode === "in" ? "Primeiro acesso? Criar conta" : "Já tenho conta"}
         </button>
       </form>
@@ -87,80 +185,500 @@ function Login() {
 }
 
 function Manager() {
+  const [section, setSection] = useState<"produtos" | "avaliacoes">("produtos");
+
+  return (
+    <>
+      <div className="mt-6 grid grid-cols-2 gap-2 rounded-2xl border border-border bg-card p-1">
+        <button
+          type="button"
+          onClick={() => setSection("produtos")}
+          className={`inline-flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold transition ${
+            section === "produtos"
+              ? "bg-secondary text-foreground"
+              : "text-muted-foreground"
+          }`}
+        >
+          <Package className="h-4 w-4" /> Produtos & Estoque
+        </button>
+        <button
+          type="button"
+          onClick={() => setSection("avaliacoes")}
+          className={`inline-flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold transition ${
+            section === "avaliacoes"
+              ? "bg-secondary text-foreground"
+              : "text-muted-foreground"
+          }`}
+        >
+          <MessageSquare className="h-4 w-4" /> Avaliações
+        </button>
+      </div>
+
+      {section === "produtos" ? <ProductsManager /> : <ReviewsManager />}
+    </>
+  );
+}
+
+function ProductsManager() {
   const [cat, setCat] = useState<Category>("bases");
+  const [search, setSearch] = useState("");
   const qc = useQueryClient();
-  const { data } = useQuery({ queryKey: productsKey(cat), queryFn: () => fetchProducts(cat) });
+  const { data } = useQuery({
+    queryKey: productsKey(cat),
+    queryFn: () => fetchProducts(cat),
+  });
+
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
+  const [estoque, setEstoque] = useState("1");
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
 
   async function add(e: FormEvent) {
     e.preventDefault();
     const value = Number(price.replace(",", "."));
-    if (!name.trim() || !Number.isFinite(value) || value < 0) { toast.error("Preencha nome e preço válidos"); return; }
+    const stockNum = Math.max(0, Math.floor(Number(estoque) || 0));
+
+    if (!name.trim() || !Number.isFinite(value) || value < 0) {
+      toast.error("Preencha nome e preço válidos");
+      return;
+    }
+
     setBusy(true);
     let image_url: string | null = null;
+
     if (file) {
       const path = `${cat}/${crypto.randomUUID()}-${file.name.replace(/[^\w.-]/g, "_")}`;
       const { error } = await supabase.storage.from("products").upload(path, file);
-      if (error) { setBusy(false); toast.error("Falha ao enviar a foto"); return; }
+      if (error) {
+        setBusy(false);
+        toast.error("Falha ao enviar a foto");
+        return;
+      }
       image_url = path;
     }
-    const { error } = await supabase.from("products").insert({ category: cat, name: name.trim(), price: value, image_url });
+
+    const { error } = await (supabase as any).from("products").insert({
+      category: cat,
+      name: name.trim(),
+      price: value,
+      estoque: stockNum,
+      image_url,
+    });
+
     setBusy(false);
-    if (error) { toast.error("Não foi possível salvar"); return; }
+    if (error) {
+      toast.error("Não foi possível salvar");
+      return;
+    }
+
     toast.success("Item adicionado!");
-    setName(""); setPrice(""); setFile(null);
-    (document.getElementById("photo") as HTMLInputElement | null)?.value && ((document.getElementById("photo") as HTMLInputElement).value = "");
+    setName("");
+    setPrice("");
+    setEstoque("1");
+    setFile(null);
+    const photoInput = document.getElementById("photo") as HTMLInputElement | null;
+    if (photoInput) photoInput.value = "";
+    qc.invalidateQueries({ queryKey: productsKey(cat) });
+  }
+
+  async function updateProduct(id: string, updates: { price?: number; estoque?: number }) {
+    const { error } = await (supabase as any)
+      .from("products")
+      .update(updates)
+      .eq("id", id);
+
+    if (error) {
+      toast.error("Erro ao atualizar produto");
+      return;
+    }
+    toast.success("Atualizado!");
     qc.invalidateQueries({ queryKey: productsKey(cat) });
   }
 
   async function remove(id: string, path: string | null) {
     if (!confirm("Apagar este item?")) return;
     const { error } = await supabase.from("products").delete().eq("id", id);
-    if (error) { toast.error("Não foi possível apagar"); return; }
+    if (error) {
+      toast.error("Não foi possível apagar");
+      return;
+    }
     if (path) await supabase.storage.from("products").remove([path]);
+    toast.success("Item removido");
     qc.invalidateQueries({ queryKey: productsKey(cat) });
   }
 
+  const filtered = (data ?? []).filter((p) =>
+    p.name.toLowerCase().includes(search.trim().toLowerCase())
+  );
+
   return (
     <>
-      <div className="mt-6 grid grid-cols-2 gap-2 rounded-2xl bg-card p-1">
+      <div className="mt-4 grid grid-cols-2 gap-2 rounded-2xl bg-card p-1">
         {(["bases", "brainrots"] as const).map((c) => (
-          <button key={c} onClick={() => setCat(c)} className={`rounded-xl py-3 font-bold transition ${cat === c ? "bg-gradient-primary text-primary-foreground shadow-glow" : "text-muted-foreground"}`}>
+          <button
+            key={c}
+            onClick={() => setCat(c)}
+            className={`rounded-xl py-3 font-bold transition ${
+              cat === c
+                ? "bg-gradient-primary text-primary-foreground shadow-glow"
+                : "text-muted-foreground"
+            }`}
+          >
             {c.toUpperCase()}
           </button>
         ))}
       </div>
-      <form onSubmit={add} className="mt-4 space-y-3 rounded-3xl border border-border bg-card p-5">
+
+      <form
+        onSubmit={add}
+        className="mt-4 space-y-3 rounded-3xl border border-border bg-card p-5"
+      >
         <h2 className="font-semibold">Adicionar em {cat.toUpperCase()}</h2>
-        <input className={inputCls} placeholder="Nome" aria-label="Nome" value={name} onChange={(e) => setName(e.target.value)} />
-        <input className={inputCls} placeholder="Preço (ex.: 15,00)" aria-label="Preço" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} />
+        <input
+          className={inputCls}
+          placeholder="Nome do item"
+          aria-label="Nome"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+        <div className="grid grid-cols-2 gap-3">
+          <input
+            className={inputCls}
+            placeholder="Preço (ex.: 15,00)"
+            aria-label="Preço"
+            inputMode="decimal"
+            value={price}
+            onChange={(e) => setPrice(e.target.value)}
+          />
+          <div>
+            <input
+              className={inputCls}
+              type="number"
+              min={0}
+              step={1}
+              placeholder="Qtd. estoque"
+              aria-label="Quantidade em estoque"
+              value={estoque}
+              onChange={(e) => setEstoque(e.target.value)}
+            />
+          </div>
+        </div>
         <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-input px-4 py-3 text-sm text-muted-foreground">
           <Upload className="h-5 w-5 shrink-0 text-primary" />
           <span className="min-w-0 truncate">{file ? file.name : "Escolher foto"}</span>
-          <input id="photo" type="file" accept="image/*" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          <input
+            id="photo"
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+          />
         </label>
-        <button className={btnCls} disabled={busy}>{busy ? "Salvando..." : "Adicionar"}</button>
+        <button className={btnCls} disabled={busy}>
+          {busy ? "Salvando..." : "Adicionar produto"}
+        </button>
       </form>
-      <ul className="mt-6 space-y-2">
-        {data?.length === 0 && <li className="text-center text-sm text-muted-foreground">Nenhum item cadastrado.</li>}
-        {data?.map((p) => (
-          <li key={p.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border border-border bg-card p-2">
-            <div className="h-14 w-14 overflow-hidden rounded-xl bg-muted">
-              {p.imageSrc && <img src={p.imageSrc} alt={p.name} className="h-full w-full object-cover" />}
-            </div>
-            <div className="min-w-0">
-              <p className="truncate font-semibold">{p.name}</p>
-              <p className="text-sm text-primary-glow">{formatPrice(p.price)}</p>
-            </div>
-            <button onClick={() => remove(p.id, p.image_url)} aria-label={`Apagar ${p.name}`} className="rounded-xl p-3 text-destructive">
-              <Trash2 className="h-5 w-5" />
-            </button>
+
+      <div className="mt-6">
+        <input
+          className={inputCls}
+          placeholder={`Buscar em ${cat}...`}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </div>
+
+      <ul className="mt-4 space-y-3">
+        {filtered.length === 0 && (
+          <li className="text-center text-sm text-muted-foreground py-6">
+            Nenhum item encontrado.
           </li>
+        )}
+        {filtered.map((p) => (
+          <ProductAdminRow
+            key={p.id}
+            product={p}
+            onUpdate={updateProduct}
+            onRemove={remove}
+          />
         ))}
       </ul>
     </>
+  );
+}
+
+function ProductAdminRow({
+  product,
+  onUpdate,
+  onRemove,
+}: {
+  product: Product;
+  onUpdate: (id: string, updates: { price?: number; estoque?: number }) => Promise<void>;
+  onRemove: (id: string, path: string | null) => Promise<void>;
+}) {
+  const [priceInput, setPriceInput] = useState(
+    String(product.price.toFixed(2)).replace(".", ",")
+  );
+  const [stockInput, setStockInput] = useState(String(product.estoque));
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setPriceInput(String(product.price.toFixed(2)).replace(".", ","));
+    setStockInput(String(product.estoque));
+  }, [product.price, product.estoque]);
+
+  async function handleSaveInline() {
+    const parsedPrice = Number(priceInput.replace(",", "."));
+    const parsedStock = Math.max(0, Math.floor(Number(stockInput) || 0));
+    if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
+      toast.error("Preço inválido");
+      return;
+    }
+    setSaving(true);
+    await onUpdate(product.id, { price: parsedPrice, estoque: parsedStock });
+    setSaving(false);
+  }
+
+  async function changeStockBy(delta: number) {
+    const next = Math.max(0, product.estoque + delta);
+    setSaving(true);
+    await onUpdate(product.id, { estoque: next });
+    setSaving(false);
+  }
+
+  const isOut = product.estoque <= 0;
+  const isLow = product.estoque === 1;
+
+  return (
+    <li className="rounded-2xl border border-border bg-card p-3 space-y-3">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
+        <div className="h-14 w-14 overflow-hidden rounded-xl bg-muted">
+          {product.imageSrc && (
+            <img
+              src={product.imageSrc}
+              alt={product.name}
+              className="h-full w-full object-cover"
+            />
+          )}
+        </div>
+        <div className="min-w-0">
+          <p className="truncate font-semibold">{product.name}</p>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <span className="text-sm font-bold text-primary-glow">
+              {formatPrice(product.price)}
+            </span>
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                isOut
+                  ? "bg-destructive/15 text-destructive"
+                  : isLow
+                  ? "bg-amber-500/15 text-amber-400"
+                  : "bg-emerald-500/15 text-emerald-400"
+              }`}
+            >
+              {isOut
+                ? "Esgotado (0)"
+                : isLow
+                ? "Última unidade (1)"
+                : `${product.estoque} em estoque`}
+            </span>
+          </div>
+        </div>
+        <button
+          onClick={() => onRemove(product.id, product.image_url)}
+          aria-label={`Apagar ${product.name}`}
+          className="rounded-xl p-2.5 text-destructive hover:bg-destructive/10"
+        >
+          <Trash2 className="h-5 w-5" />
+        </button>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2.5">
+        <div className="flex items-center gap-1.5">
+          <span className="text-xs text-muted-foreground mr-1">Estoque:</span>
+          <button
+            type="button"
+            disabled={saving || product.estoque <= 0}
+            onClick={() => changeStockBy(-1)}
+            className="flex h-8 w-8 items-center justify-center rounded-lg border border-input bg-background hover:bg-secondary disabled:opacity-40"
+            title="Diminuir 1"
+          >
+            <Minus className="h-3.5 w-3.5" />
+          </button>
+          <input
+            type="number"
+            min={0}
+            value={stockInput}
+            onChange={(e) => setStockInput(e.target.value)}
+            aria-label="Quantidade"
+            className="h-8 w-16 rounded-lg border border-input bg-background px-2 text-center text-sm font-semibold"
+          />
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => changeStockBy(1)}
+            className="flex h-8 w-8 items-center justify-center rounded-lg border border-input bg-background hover:bg-secondary disabled:opacity-40"
+            title="Aumentar 1"
+          >
+            <Plus className="h-3.5 w-3.5" />
+          </button>
+          {!isOut && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => onUpdate(product.id, { estoque: 0 })}
+              className="ml-1 rounded-lg border border-destructive/40 px-2 py-1 text-xs font-semibold text-destructive hover:bg-destructive/10"
+            >
+              Zerar
+            </button>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <span className="text-xs text-muted-foreground">R$</span>
+          <input
+            type="text"
+            inputMode="decimal"
+            value={priceInput}
+            onChange={(e) => setPriceInput(e.target.value)}
+            aria-label="Editar preço"
+            className="h-8 w-20 rounded-lg border border-input bg-background px-2 text-sm font-semibold"
+          />
+          <button
+            type="button"
+            disabled={saving}
+            onClick={handleSaveInline}
+            className="inline-flex h-8 items-center gap-1 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground hover:opacity-90 disabled:opacity-50"
+          >
+            <Check className="h-3.5 w-3.5" /> Salvar
+          </button>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+interface ReviewItem {
+  id: string;
+  nome: string;
+  nota: number;
+  comentario: string;
+  aprovado: boolean;
+  created_at: string;
+}
+
+function ReviewsManager() {
+  const [reviews, setReviews] = useState<ReviewItem[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  async function loadReviews() {
+    setLoading(true);
+    const { data, error } = await (supabase as any)
+      .from("reviews")
+      .select("id, nome, nota, comentario, aprovado, created_at")
+      .order("created_at", { ascending: false });
+
+    if (!error && Array.isArray(data)) {
+      setReviews(data);
+    }
+    setLoading(false);
+  }
+
+  useEffect(() => {
+    loadReviews();
+  }, []);
+
+  async function approveReview(id: string) {
+    const { error } = await (supabase as any)
+      .from("reviews")
+      .update({ aprovado: true })
+      .eq("id", id);
+
+    if (error) {
+      toast.error("Erro ao aprovar avaliação");
+      return;
+    }
+    toast.success("Avaliação aprovada e publicada!");
+    loadReviews();
+  }
+
+  async function deleteReview(id: string) {
+    if (!confirm("Excluir esta avaliação?")) return;
+    const { error } = await (supabase as any)
+      .from("reviews")
+      .delete()
+      .eq("id", id);
+
+    if (error) {
+      toast.error("Erro ao excluir avaliação");
+      return;
+    }
+    toast.success("Avaliação excluída");
+    loadReviews();
+  }
+
+  if (loading) {
+    return (
+      <p className="mt-8 text-center text-sm text-muted-foreground">
+        Carregando avaliações...
+      </p>
+    );
+  }
+
+  return (
+    <div className="mt-6 space-y-3">
+      {reviews.length === 0 ? (
+        <p className="text-center text-sm text-muted-foreground py-8">
+          Nenhuma avaliação enviada ainda.
+        </p>
+      ) : (
+        reviews.map((r) => (
+          <div
+            key={r.id}
+            className="rounded-2xl border border-border bg-card p-4 space-y-2"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="font-semibold">{r.nome}</span>
+                <span className="inline-flex items-center gap-0.5 text-xs font-bold text-amber-400">
+                  <Star className="h-3.5 w-3.5 fill-amber-400" /> {r.nota}
+                </span>
+              </div>
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                  r.aprovado
+                    ? "bg-emerald-500/15 text-emerald-400"
+                    : "bg-amber-500/15 text-amber-400"
+                }`}
+              >
+                {r.aprovado ? "Publicada" : "Pendente"}
+              </span>
+            </div>
+
+            <p className="text-sm text-muted-foreground">"{r.comentario}"</p>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              {!r.aprovado && (
+                <button
+                  type="button"
+                  onClick={() => approveReview(r.id)}
+                  className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-500"
+                >
+                  <Check className="h-3.5 w-3.5" /> Aprovar
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => deleteReview(r.id)}
+                className="inline-flex items-center gap-1 rounded-xl border border-destructive/40 px-3 py-1.5 text-xs font-semibold text-destructive hover:bg-destructive/10"
+              >
+                <Trash2 className="h-3.5 w-3.5" /> Excluir
+              </button>
+            </div>
+          </div>
+        ))
+      )}
+    </div>
   );
 }
