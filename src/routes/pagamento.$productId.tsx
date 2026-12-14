@@ -4,7 +4,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Check, Copy, MessageCircle, MessageSquareText, ShieldCheck, User } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { getOrCreateChatSession } from "@/components/LiveChat";
+import { CHAT_NICK_KEY, getOrCreateChatSession } from "@/routes/chat";
 import { fetchProductById, formatPrice, PIX_KEY, WHATSAPP_NUMBER } from "@/lib/products";
 
 export const Route = createFileRoute("/pagamento/$productId")({
@@ -102,6 +102,7 @@ function PaymentPage() {
 
     if (channel === "chat") {
       const sessionId = getOrCreateChatSession();
+      localStorage.setItem(CHAT_NICK_KEY, cleanNick);
       const chatMsg = `🛒 NOVO PEDIDO #${orderCode}\nItem: ${product.name} (${categoryName})\nValor: ${formatPrice(product.price)}\nNick no Roblox: @${cleanNick}\n\nJá fiz o Pix e estou aguardando a entrega!`;
       await (supabase as any).from("chat_messages").insert({
         session_id: sessionId,
@@ -111,9 +112,8 @@ function PaymentPage() {
       });
 
       setSending(false);
-      toast.success(`Pedido #${orderCode} enviado no chat!`);
-      window.dispatchEvent(new CustomEvent("ks-open-chat", { detail: { nick: cleanNick } }));
-      navigate({ to: "/" });
+      toast.success(`Pedido #${orderCode} enviado!`);
+      navigate({ to: "/chat" as any });
       return;
     }
 
@@ -229,7 +229,7 @@ function PaymentPage() {
 
         <p className="mt-4 flex items-start justify-center gap-2 text-center text-xs text-muted-foreground">
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary-glow" />
-          Você pode combinar a entrega direto pelo chat aqui do site ou enviar o comprovante pelo WhatsApp.
+          Você pode combinar a entrega direto na página de chat do site ou enviar o comprovante pelo WhatsApp.
         </p>
       </section>
     </main>
