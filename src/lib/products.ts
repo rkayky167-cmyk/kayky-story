@@ -6,6 +6,7 @@ export type Product = {
   category: string;
   name: string;
   price: number;
+  estoque: number;
   image_url: string | null;
   imageSrc: string | null;
 };
@@ -26,23 +27,30 @@ export function formatPrice(v: number) {
 export const productsKey = (c: Category) => ["products", c] as const;
 
 export async function fetchProductById(id: string): Promise<Product | null> {
-  const { data, error } = await supabase
+  const { data, error } = await (supabase as any)
     .from("products")
-    .select("id, category, name, price, image_url")
+    .select("id, category, name, price, estoque, image_url")
     .eq("id", id)
     .maybeSingle();
   if (error) throw error;
-  return data ? { ...data, price: Number(data.price), imageSrc: null } : null;
+  return data
+    ? {
+        ...data,
+        price: Number(data.price),
+        estoque: Number(data.estoque ?? 1),
+        imageSrc: null,
+      }
+    : null;
 }
 
 export async function fetchProducts(category: Category): Promise<Product[]> {
-  const { data, error } = await supabase
+  const { data, error } = await (supabase as any)
     .from("products")
-    .select("id, category, name, price, image_url")
+    .select("id, category, name, price, estoque, image_url")
     .eq("category", category)
     .order("created_at", { ascending: false });
   if (error) throw error;
-  const rows = data ?? [];
+  const rows = (data ?? []) as any[];
   const paths = rows.map((r) => r.image_url).filter((x): x is string => !!x);
   const urls = new Map<string, string>();
   if (paths.length) {
@@ -52,6 +60,7 @@ export async function fetchProducts(category: Category): Promise<Product[]> {
   return rows.map((r) => ({
     ...r,
     price: Number(r.price),
+    estoque: Number(r.estoque ?? 1),
     imageSrc: r.image_url ? (urls.get(r.image_url) ?? null) : null,
   }));
 }
