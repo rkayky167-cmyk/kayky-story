@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useCart } from "@/lib/cart";
 import { cartTotal } from "@/lib/cart-message";
-import { getOrCreateChatSession } from "@/components/LiveChat";
+import { CHAT_NICK_KEY, getOrCreateChatSession } from "@/routes/chat";
 import { formatPrice, PIX_KEY, WHATSAPP_NUMBER } from "@/lib/products";
 
 export const Route = createFileRoute("/pagamento/carrinho")({
@@ -86,6 +86,7 @@ function CartPayment() {
 
     if (channel === "chat") {
       const sessionId = getOrCreateChatSession();
+      localStorage.setItem(CHAT_NICK_KEY, cleanNick);
       const chatMsg = `🛒 NOVO PEDIDO #${orderCode}\nNick no Roblox: @${cleanNick}\n\n${lines.join("\n")}\n\nTotal: ${formatPrice(totalValue)}\n\nJá fiz o Pix e estou aguardando a entrega!`;
       await (supabase as any).from("chat_messages").insert({
         session_id: sessionId,
@@ -96,9 +97,8 @@ function CartPayment() {
 
       clear();
       setSending(false);
-      toast.success(`Pedido #${orderCode} enviado no chat!`);
-      window.dispatchEvent(new CustomEvent("ks-open-chat", { detail: { nick: cleanNick } }));
-      navigate({ to: "/" });
+      toast.success(`Pedido #${orderCode} enviado!`);
+      navigate({ to: "/chat" as any });
       return;
     }
 
@@ -206,7 +206,7 @@ function CartPayment() {
         </div>
 
         <p className="mt-4 flex items-start justify-center gap-2 text-center text-xs text-muted-foreground">
-          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary-glow" /> Você pode combinar a entrega direto pelo chat aqui do site ou enviar o comprovante pelo WhatsApp.
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary-glow" /> Você pode combinar a entrega direto na página de chat do site ou enviar o comprovante pelo WhatsApp.
         </p>
       </section>
     </main>
