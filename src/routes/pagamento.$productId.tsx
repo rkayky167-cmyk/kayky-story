@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, Check, Copy, MessageCircle, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Check, Copy, MessageCircle, ShieldCheck, User } from "lucide-react";
 import { toast } from "sonner";
 import { fetchProductById, formatPrice, paymentReceiptLink, PIX_KEY } from "@/lib/products";
 
@@ -22,6 +22,7 @@ export const Route = createFileRoute("/pagamento/$productId")({
 function PaymentPage() {
   const { productId } = Route.useParams();
   const [copied, setCopied] = useState(false);
+  const [robloxNick, setRobloxNick] = useState("");
   const { data: product, isLoading, error } = useQuery({
     queryKey: ["product", productId],
     queryFn: () => fetchProductById(productId),
@@ -61,6 +62,24 @@ function PaymentPage() {
 
   const categoryPath = product.category === "bases" ? "/bases" : "/brainrots";
   const categoryName = product.category === "bases" ? "Bases" : "Brainrots";
+  const isOut = product.estoque <= 0;
+  const cleanNick = robloxNick.trim().replace(/^@+/, "");
+
+  if (isOut) {
+    return (
+      <main className="mx-auto max-w-xl px-4 py-10 text-center">
+        <section className="rounded-3xl border border-destructive/40 bg-card p-8">
+          <h1 className="font-display text-3xl text-destructive">ITEM ESGOTADO</h1>
+          <p className="mt-3 text-muted-foreground">
+            O item <strong>{product.name}</strong> acabou de esgotar e não está disponível para Pix no momento.
+          </p>
+          <Link to={categoryPath} className="mt-6 inline-block rounded-full bg-secondary px-5 py-2 text-sm font-semibold">
+            Voltar para {categoryName}
+          </Link>
+        </section>
+      </main>
+    );
+  }
 
   return (
     <main className="mx-auto max-w-xl px-4 py-8 sm:py-12">
@@ -76,7 +95,7 @@ function PaymentPage() {
           PAGAMENTO VIA PIX
         </span>
         <h1 className="mt-5 font-display text-3xl sm:text-4xl">FINALIZAR COMPRA</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Confira o item e faça o Pix com o valor exato.</p>
+        <p className="mt-2 text-sm text-muted-foreground">Informe seu nick do Roblox, faça o Pix e envie o comprovante.</p>
 
         <div className="mt-6 rounded-2xl border border-border bg-background/60 p-4">
           <p className="text-xs font-semibold tracking-widest text-muted-foreground">{categoryName.toUpperCase()}</p>
@@ -85,7 +104,24 @@ function PaymentPage() {
         </div>
 
         <div className="mt-6">
-          <label htmlFor="pix-key" className="text-sm font-semibold">Sua chave Pix</label>
+          <label htmlFor="roblox-nick" className="flex items-center gap-1.5 text-sm font-semibold">
+            <User className="h-4 w-4 text-primary-glow" /> Seu nick no Roblox <span className="text-destructive">*</span>
+          </label>
+          <input
+            id="roblox-nick"
+            type="text"
+            placeholder="Ex.: kaykyaurax"
+            value={robloxNick}
+            onChange={(e) => setRobloxNick(e.target.value)}
+            className="mt-2 w-full rounded-2xl border border-input bg-background px-4 py-3 text-sm outline-hidden transition focus:border-primary"
+          />
+          <p className="mt-1.5 text-xs text-muted-foreground">
+            Usaremos este usuário para entregar seu item no servidor.
+          </p>
+        </div>
+
+        <div className="mt-6">
+          <label htmlFor="pix-key" className="text-sm font-semibold">Chave Pix da loja</label>
           <div className="mt-2 rounded-2xl border border-border bg-background/60 p-4">
             <code id="pix-key" className="block break-all text-sm leading-relaxed text-foreground">{PIX_KEY}</code>
           </div>
@@ -100,16 +136,27 @@ function PaymentPage() {
         </div>
 
         <a
-          href={paymentReceiptLink(product)}
-          target="_blank"
+          href={cleanNick.length >= 3 ? paymentReceiptLink(product, cleanNick) : "#"}
+          target={cleanNick.length >= 3 ? "_blank" : undefined}
           rel="noreferrer"
-          className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-primary px-4 py-3.5 text-center text-sm font-bold text-primary-foreground shadow-glow transition active:scale-[0.98]"
+          onClick={(e) => {
+            if (cleanNick.length < 3) {
+              e.preventDefault();
+              toast.error("Digite seu nick do Roblox (mínimo 3 letras) antes de enviar o comprovante.");
+              document.getElementById("roblox-nick")?.focus();
+            }
+          }}
+          className={`mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-center text-sm font-bold transition active:scale-[0.98] ${
+            cleanNick.length >= 3
+              ? "bg-gradient-primary text-primary-foreground shadow-glow"
+              : "bg-muted text-muted-foreground opacity-75"
+          }`}
         >
           <MessageCircle className="h-5 w-5 shrink-0" /> Já paguei, enviar comprovante
         </a>
         <p className="mt-4 flex items-start justify-center gap-2 text-center text-xs text-muted-foreground">
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary-glow" />
-          O WhatsApp abrirá com o nome e o valor do item. Envie a foto do comprovante na conversa.
+          O WhatsApp abrirá com seu nick do Roblox, o nome e o valor do item. Envie a foto do comprovante na conversa.
         </p>
       </section>
     </main>
