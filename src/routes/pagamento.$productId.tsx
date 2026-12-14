@@ -82,7 +82,7 @@ function PaymentPage() {
     setSending(true);
     const orderCode = `KS-${Math.floor(1000 + Math.random() * 9000)}`;
 
-    await (supabase as any).from("orders").insert({
+    const { error: orderError } = await (supabase as any).from("orders").insert({
       codigo: orderCode,
       roblox_nick: cleanNick,
       itens: [
@@ -98,22 +98,34 @@ function PaymentPage() {
       status: "pendente",
     });
 
+    if (orderError) {
+      setSending(false);
+      toast.error(`Erro ao registrar pedido: ${orderError.message}`);
+      return;
+    }
+
     const label = product.category === "bases" ? "a base" : "o brainrot";
 
     if (channel === "chat") {
       const sessionId = getOrCreateChatSession();
       localStorage.setItem(CHAT_NICK_KEY, cleanNick);
       const chatMsg = `🛒 NOVO PEDIDO #${orderCode}\nItem: ${product.name} (${categoryName})\nValor: ${formatPrice(product.price)}\nNick no Roblox: @${cleanNick}\n\nJá fiz o Pix e estou aguardando a entrega!`;
-      await (supabase as any).from("chat_messages").insert({
+      const { error: chatError } = await (supabase as any).from("chat_messages").insert({
         session_id: sessionId,
         roblox_nick: cleanNick,
         sender: "cliente",
         message: chatMsg,
       });
 
+      if (chatError) {
+        setSending(false);
+        toast.error(`Pedido #${orderCode} salvo, mas houve erro ao abrir o chat: ${chatError.message}`);
+        return;
+      }
+
       setSending(false);
       toast.success(`Pedido #${orderCode} enviado!`);
-      navigate({ to: "/chat" as any });
+      navigate({ to: "/pedidos" as any });
       return;
     }
 
@@ -185,7 +197,7 @@ function PaymentPage() {
         <div className="mt-6">
           <label htmlFor="pix-key" className="text-sm font-semibold">Chave Pix da loja</label>
           <div className="mt-2 rounded-2xl border border-border bg-background/60 p-4">
-            <code id="pix-key" className="block break-all text-sm leading-relaxed text-foreground">{PIX_KEY}</code>
+            <code id="pix-key" className="block break-all text-xs leading-relaxed text-foreground sm:text-sm">{PIX_KEY}</code>
           </div>
           <button
             type="button"
@@ -198,6 +210,11 @@ function PaymentPage() {
         </div>
 
         <div className="mt-6 space-y-2.5">
+          {!isNickValid && (
+            <p className="text-center text-xs font-medium text-amber-400">
+              Preencha seu @nick do Roblox acima para liberar os botões de envio.
+            </p>
+          )}
           <button
             type="button"
             disabled={sending}
@@ -229,7 +246,7 @@ function PaymentPage() {
 
         <p className="mt-4 flex items-start justify-center gap-2 text-center text-xs text-muted-foreground">
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary-glow" />
-          Você pode combinar a entrega direto na página de chat do site ou enviar o comprovante pelo WhatsApp.
+          Você pode combinar a entrega direto na aba Pedidos do site ou enviar o comprovante pelo WhatsApp.
         </p>
       </section>
     </main>
