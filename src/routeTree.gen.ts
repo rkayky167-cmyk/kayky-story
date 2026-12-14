@@ -13,6 +13,8 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as BasesRouteImport } from './routes/bases'
 import { Route as BrainrotsRouteImport } from './routes/brainrots'
+import { Route as ChatRouteImport } from './routes/chat'
+import { Route as PedidosRouteImport } from './routes/pedidos'
 import { Route as PagamentoProductIdRouteImport } from './routes/pagamento.$productId'
 import { Route as PagamentoCarrinhoRouteImport } from './routes/pagamento.carrinho'
 
@@ -36,6 +38,16 @@ const BrainrotsRoute = BrainrotsRouteImport.update({
   path: '/brainrots',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ChatRoute = ChatRouteImport.update({
+  id: '/chat',
+  path: '/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PedidosRoute = PedidosRouteImport.update({
+  id: '/pedidos',
+  path: '/pedidos',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PagamentoProductIdRoute = PagamentoProductIdRouteImport.update({
   id: '/pagamento/$productId',
   path: '/pagamento/$productId',
@@ -52,6 +64,8 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRoute
   '/bases': typeof BasesRoute
   '/brainrots': typeof BrainrotsRoute
+  '/chat': typeof ChatRoute
+  '/pedidos': typeof PedidosRoute
   '/pagamento/$productId': typeof PagamentoProductIdRoute
   '/pagamento/carrinho': typeof PagamentoCarrinhoRoute
 }
@@ -60,6 +74,8 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/bases': typeof BasesRoute
   '/brainrots': typeof BrainrotsRoute
+  '/chat': typeof ChatRoute
+  '/pedidos': typeof PedidosRoute
   '/pagamento/$productId': typeof PagamentoProductIdRoute
   '/pagamento/carrinho': typeof PagamentoCarrinhoRoute
 }
@@ -69,6 +85,8 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/bases': typeof BasesRoute
   '/brainrots': typeof BrainrotsRoute
+  '/chat': typeof ChatRoute
+  '/pedidos': typeof PedidosRoute
   '/pagamento/$productId': typeof PagamentoProductIdRoute
   '/pagamento/carrinho': typeof PagamentoCarrinhoRoute
 }
@@ -79,6 +97,8 @@ export interface FileRouteTypes {
     | '/admin'
     | '/bases'
     | '/brainrots'
+    | '/chat'
+    | '/pedidos'
     | '/pagamento/$productId'
     | '/pagamento/carrinho'
   fileRoutesByTo: FileRoutesByTo
@@ -87,6 +107,8 @@ export interface FileRouteTypes {
     | '/admin'
     | '/bases'
     | '/brainrots'
+    | '/chat'
+    | '/pedidos'
     | '/pagamento/$productId'
     | '/pagamento/carrinho'
   id:
@@ -95,6 +117,8 @@ export interface FileRouteTypes {
     | '/admin'
     | '/bases'
     | '/brainrots'
+    | '/chat'
+    | '/pedidos'
     | '/pagamento/$productId'
     | '/pagamento/carrinho'
   fileRoutesById: FileRoutesById
@@ -104,6 +128,8 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   BasesRoute: typeof BasesRoute
   BrainrotsRoute: typeof BrainrotsRoute
+  ChatRoute: typeof ChatRoute
+  PedidosRoute: typeof PedidosRoute
   PagamentoProductIdRoute: typeof PagamentoProductIdRoute
   PagamentoCarrinhoRoute: typeof PagamentoCarrinhoRoute
 }
@@ -138,6 +164,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BrainrotsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/chat': {
+      id: '/chat'
+      path: '/chat'
+      fullPath: '/chat'
+      preLoaderRoute: typeof ChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pedidos': {
+      id: '/pedidos'
+      path: '/pedidos'
+      fullPath: '/pedidos'
+      preLoaderRoute: typeof PedidosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/pagamento/$productId': {
       id: '/pagamento/$productId'
       path: '/pagamento/$productId'
@@ -160,6 +200,8 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   BasesRoute: BasesRoute,
   BrainrotsRoute: BrainrotsRoute,
+  ChatRoute: ChatRoute,
+  PedidosRoute: PedidosRoute,
   PagamentoProductIdRoute: PagamentoProductIdRoute,
   PagamentoCarrinhoRoute: PagamentoCarrinhoRoute,
 }
