@@ -1,19 +1,20 @@
 import { useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { Check, Copy, MessageCircle, ShieldCheck, User } from "lucide-react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { Check, Copy, MessageCircle, MessageSquareText, ShieldCheck, User } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useCart } from "@/lib/cart";
 import { cartTotal } from "@/lib/cart-message";
+import { getOrCreateChatSession } from "@/components/LiveChat";
 import { formatPrice, PIX_KEY, WHATSAPP_NUMBER } from "@/lib/products";
 
 export const Route = createFileRoute("/pagamento/carrinho")({
   head: () => ({
     meta: [
       { title: "Finalizar pedido — KAYKY STORY" },
-      { name: "description", content: "Pague seu pedido da KAYKY STORY via Pix e envie o comprovante pelo WhatsApp." },
+      { name: "description", content: "Pague seu pedido da KAYKY STORY via Pix e finalize pelo Chat do Site ou WhatsApp." },
       { property: "og:title", content: "Finalizar pedido — KAYKY STORY" },
-      { property: "og:description", content: "Pague seu pedido via Pix e envie o comprovante pelo WhatsApp." },
+      { property: "og:description", content: "Pague seu pedido via Pix e finalize pelo Chat do Site ou WhatsApp." },
     ],
   }),
   component: CartPayment,
@@ -21,6 +22,7 @@ export const Route = createFileRoute("/pagamento/carrinho")({
 
 function CartPayment() {
   const { items, clear } = useCart();
+  const navigate = useNavigate();
   const [copied, setCopied] = useState(false);
   const [robloxNick, setRobloxNick] = useState("");
   const [sending, setSending] = useState(false);
@@ -53,7 +55,7 @@ function CartPayment() {
   const isNickValid = cleanNick.length >= 3;
   const totalValue = cartTotal(items);
 
-  async function handleConfirmCartOrder() {
+  async function handleConfirmCartOrder(channel: "whatsapp" | "chat") {
     if (!isNickValid) {
       toast.error("Digite seu nick do Roblox (mínimo 3 letras) antes de enviar o pedido.");
       document.getElementById("roblox-nick-cart")?.focus();
@@ -81,6 +83,25 @@ function CartPayment() {
       (i) =>
         `• ${i.qty}x ${i.name} (${i.category === "bases" ? "Base" : "Brainrot"}) — ${formatPrice(i.price)} cada = ${formatPrice(i.price * i.qty)}`
     );
+
+    if (channel === "chat") {
+      const sessionId = getOrCreateChatSession();
+      const chatMsg = `🛒 NOVO PEDIDO #${orderCode}\nNick no Roblox: @${cleanNick}\n\n${lines.join("\n")}\n\nTotal: ${formatPrice(totalValue)}\n\nJá fiz o Pix e estou aguardando a entrega!`;
+      await (supabase as any).from("chat_messages").insert({
+        session_id: sessionId,
+        roblox_nick: cleanNick,
+        sender: "cliente",
+        message: chatMsg,
+      });
+
+      clear();
+      setSending(false);
+      toast.success(`Pedido #${orderCode} enviado no chat!`);
+      window.dispatchEvent(new CustomEvent("ks-open-chat", { detail: { nick: cleanNick } }));
+      navigate({ to: "/" });
+      return;
+    }
+
     const msg = `Olá! Já paguei via Pix meu pedido na KAYKY STORY:\nPedido: #${orderCode}\nNick no Roblox: @${cleanNick}\n\n${lines.join("\n")}\n\nTotal: ${formatPrice(totalValue)}\n\nVou enviar o comprovante.`;
     const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
 
@@ -98,7 +119,7 @@ function CartPayment() {
         </span>
         <h1 className="mt-5 font-display text-3xl sm:text-4xl">FINALIZAR PEDIDO</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Informe seu nick do Roblox, confira os itens e faça o Pix com o valor total exato.
+          Informe seu nick do Roblox, faça o Pix e escolha se prefere finalizar pelo Chat do Site ou pelo WhatsApp.
         </p>
 
         <ul className="mt-6 divide-y divide-border rounded-2xl border border-border bg-background/60">
@@ -154,23 +175,41 @@ function CartPayment() {
           </button>
         </div>
 
-        <button
-          type="button"
-          disabled={sending}
-          onClick={handleConfirmCartOrder}
-          className={`mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-sm font-bold transition active:scale-[0.98] disabled:opacity-60 ${
-            isNickValid
-              ? "bg-gradient-primary text-primary-foreground shadow-glow"
-              : "bg-muted text-muted-foreground opacity-75"
-          }`}
-        >
-          <MessageCircle className="h-5 w-5 shrink-0" />
-          {sending ? "Registrando pedido..." : "Já paguei, enviar pedido e comprovante"}
-        </button>
+        <div className="mt-6 space-y-2.5">
+          <button
+            type="button"
+            disabled={sending}
+            onClick={() => handleConfirmCartOrder("chat")}
+            className={`inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-sm font-bold transition active:scale-[0.98] disabled:opacity-60 ${
+              isNickValid
+                ? "bg-gradient-primary text-primary-foreground shadow-glow"
+                : "bg-muted text-muted-foreground opacity-75"
+            }`}
+          >
+            <MessageSquareText className="h-5 w-5 shrink-0" />
+            {sending ? "Enviando..." : "Finalizar pelo Chat do Site (sem WhatsApp)"}
+          </button>
+
+          <button
+            type="button"
+            disabled={sending}
+            onClick={() => handleConfirmCartOrder("whatsapp")}
+            className={`inline-flex w-full items-center justify-center gap-2 rounded-xl border border-border px-4 py-3 text-sm font-bold transition active:scale-[0.98] disabled:opacity-60 ${
+              isNickValid
+                ? "bg-secondary text-secondary-foreground hover:bg-accent"
+                : "bg-muted/50 text-muted-foreground opacity-75"
+            }`}
+          >
+            <MessageCircle className="h-5 w-5 shrink-0 text-emerald-400" />
+            Finalizar pelo WhatsApp (opcional)
+          </button>
+        </div>
+
         <p className="mt-4 flex items-start justify-center gap-2 text-center text-xs text-muted-foreground">
-          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary-glow" /> O pedido será registrado e o WhatsApp abrirá com o código, seu nick, os itens e o total. Envie a foto do comprovante na conversa.
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary-glow" /> Você pode combinar a entrega direto pelo chat aqui do site ou enviar o comprovante pelo WhatsApp.
         </p>
       </section>
     </main>
   );
 }
+// FIM DO PAGAMENTO CARRINHO
