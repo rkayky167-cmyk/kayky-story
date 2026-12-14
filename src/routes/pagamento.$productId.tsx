@@ -3,7 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Check, Copy, MessageCircle, ShieldCheck, User } from "lucide-react";
 import { toast } from "sonner";
-import { fetchProductById, formatPrice, paymentReceiptLink, PIX_KEY } from "@/lib/products";
+import { supabase } from "@/integrations/supabase/client";
+import { fetchProductById, formatPrice, PIX_KEY, WHATSAPP_NUMBER } from "@/lib/products";
 
 export const Route = createFileRoute("/pagamento/$productId")({
   head: () => ({
@@ -23,6 +24,8 @@ function PaymentPage() {
   const { productId } = Route.useParams();
   const [copied, setCopied] = useState(false);
   const [robloxNick, setRobloxNick] = useState("");
+  const [sending, setSending] = useState(false);
+
   const { data: product, isLoading, error } = useQuery({
     queryKey: ["product", productId],
     queryFn: () => fetchProductById(productId),
@@ -64,6 +67,43 @@ function PaymentPage() {
   const categoryName = product.category === "bases" ? "Bases" : "Brainrots";
   const isOut = product.estoque <= 0;
   const cleanNick = robloxNick.trim().replace(/^@+/, "");
+  const isNickValid = cleanNick.length >= 3;
+
+  async function handleConfirmOrder() {
+    if (!product) return;
+    if (!isNickValid) {
+      toast.error("Digite seu nick do Roblox (mínimo 3 letras) antes de enviar o comprovante.");
+      document.getElementById("roblox-nick")?.focus();
+      return;
+    }
+
+    setSending(true);
+    const orderCode = `KS-${Math.floor(1000 + Math.random() * 9000)}`;
+
+    await (supabase as any).from("orders").insert({
+      codigo: orderCode,
+      roblox_nick: cleanNick,
+      itens: [
+        {
+          id: product.id,
+          name: product.name,
+          category: product.category,
+          price: product.price,
+          qty: 1,
+        },
+      ],
+      total: product.price,
+      status: "pendente",
+    });
+
+    const label = product.category === "bases" ? "a base" : "o brainrot";
+    const msg = `Olá! Já paguei via Pix ${label} "${product.name}" por ${formatPrice(product.price)} na KAYKY STORY.\nPedido: #${orderCode}\nNick no Roblox: @${cleanNick}\n\nVou enviar o comprovante.`;
+    const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
+
+    setSending(false);
+    const win = window.open(waUrl, "_blank", "noopener,noreferrer");
+    if (!win) window.location.href = waUrl;
+  }
 
   if (isOut) {
     return (
@@ -135,28 +175,22 @@ function PaymentPage() {
           </button>
         </div>
 
-        <a
-          href={cleanNick.length >= 3 ? paymentReceiptLink(product, cleanNick) : "#"}
-          target={cleanNick.length >= 3 ? "_blank" : undefined}
-          rel="noreferrer"
-          onClick={(e) => {
-            if (cleanNick.length < 3) {
-              e.preventDefault();
-              toast.error("Digite seu nick do Roblox (mínimo 3 letras) antes de enviar o comprovante.");
-              document.getElementById("roblox-nick")?.focus();
-            }
-          }}
-          className={`mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-center text-sm font-bold transition active:scale-[0.98] ${
-            cleanNick.length >= 3
+        <button
+          type="button"
+          disabled={sending}
+          onClick={handleConfirmOrder}
+          className={`mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-center text-sm font-bold transition active:scale-[0.98] disabled:opacity-60 ${
+            isNickValid
               ? "bg-gradient-primary text-primary-foreground shadow-glow"
               : "bg-muted text-muted-foreground opacity-75"
           }`}
         >
-          <MessageCircle className="h-5 w-5 shrink-0" /> Já paguei, enviar comprovante
-        </a>
+          <MessageCircle className="h-5 w-5 shrink-0" />
+          {sending ? "Registrando pedido..." : "Já paguei, enviar comprovante"}
+        </button>
         <p className="mt-4 flex items-start justify-center gap-2 text-center text-xs text-muted-foreground">
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary-glow" />
-          O WhatsApp abrirá com seu nick do Roblox, o nome e o valor do item. Envie a foto do comprovante na conversa.
+          O pedido será registrado e o WhatsApp abrirá com o código, seu nick e o valor. Envie a foto do comprovante na conversa.
         </p>
       </section>
     </main>
