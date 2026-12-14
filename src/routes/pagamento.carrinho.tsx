@@ -140,5 +140,4 @@ function CartPayment() {
     </main>
   );
 }
-  );
-}
+
