@@ -14,7 +14,6 @@ import {
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { formatPrice } from "@/lib/products";
-import { CHAT_NICK_KEY, getOrCreateChatSession, type ChatMessage } from "@/routes/chat";
 
 export const Route = createFileRoute("/pedidos")({
   head: () => ({
@@ -26,6 +25,15 @@ export const Route = createFileRoute("/pedidos")({
   component: OrdersPage,
 });
 
+interface ChatMessage {
+  id: string;
+  session_id: string;
+  roblox_nick: string;
+  sender: "cliente" | "admin";
+  message: string;
+  created_at: string;
+}
+
 interface CustomerOrder {
   id: string;
   codigo: string;
@@ -34,6 +42,18 @@ interface CustomerOrder {
   total: number;
   status: string;
   created_at: string;
+}
+
+const CHAT_SESSION_KEY = "ks_chat_session_id";
+const CHAT_NICK_KEY = "ks_chat_roblox_nick";
+
+function getOrCreateChatSession(): string {
+  let id = localStorage.getItem(CHAT_SESSION_KEY);
+  if (!id) {
+    id = crypto.randomUUID();
+    localStorage.setItem(CHAT_SESSION_KEY, id);
+  }
+  return id;
 }
 
 function OrdersPage() {
@@ -213,7 +233,6 @@ function OrdersPage() {
         </section>
       ) : (
         <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
-          {/* Lista de Pedidos */}
           <div className={`space-y-6 ${selectedOrder ? "hidden lg:block" : "block"}`}>
             <section className="space-y-3">
               <div className="flex items-center justify-between">
@@ -321,7 +340,6 @@ function OrdersPage() {
             )}
           </div>
 
-          {/* Chat de Entrega do Pedido Selecionado */}
           <div className={`${selectedOrder ? "block" : "hidden lg:block"}`}>
             {!selectedOrder ? (
               <div className="flex h-full min-h-[360px] flex-col items-center justify-center rounded-3xl border border-dashed border-border bg-card/40 p-8 text-center">
@@ -432,4 +450,3 @@ function OrdersPage() {
     </main>
   );
 }
-// FIM DO PEDIDOS PAGE
