@@ -158,6 +158,7 @@ function AddToCart({ p }: { p: Product }) {
           category: p.category,
           price: p.price,
           imageSrc: p.imageSrc,
+          maxStock: p.estoque,
         });
         toast.success(`${p.name} adicionado ao carrinho`);
         setDone(true);
