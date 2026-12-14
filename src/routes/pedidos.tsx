@@ -98,11 +98,21 @@ async function loadOrders(nick: string, silent = false) {
     }
   }
 
-  useEffect(() => {
+useEffect(() => {
     if (!activeNick) return;
     loadOrders(activeNick);
     loadMessages(activeNick);
 
+    const timer = setInterval(() => {
+      if (document.hidden) return;
+      loadOrders(activeNick, true);
+      if (selectedOrder) {
+        loadMessages(activeNick);
+      }
+    }, 6000);
+
+    return () => clearInterval(timer);
+  }, [activeNick, selectedOrder]);
     const timer = setInterval(() => {
       loadOrders(activeNick, true);
       loadMessages(activeNick);
