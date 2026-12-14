@@ -4,11 +4,12 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useLocation,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Home } from "lucide-react";
 
 import { Toaster } from "@/components/ui/sonner";
@@ -121,35 +122,76 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const location = useLocation();
+  const [inReviewsSection, setInReviewsSection] = useState(false);
+
+  useEffect(() => {
+    if (location.pathname !== "/") {
+      setInReviewsSection(false);
+      return;
+    }
+
+    const checkScrollPosition = () => {
+      const reviewsEl = document.getElementById("avaliacoes");
+      if (!reviewsEl) {
+        setInReviewsSection(false);
+        return;
+      }
+      const rect = reviewsEl.getBoundingClientRect();
+      setInReviewsSection(rect.top <= 180);
+    };
+
+    checkScrollPosition();
+    window.addEventListener("scroll", checkScrollPosition, { passive: true });
+    return () => window.removeEventListener("scroll", checkScrollPosition);
+  }, [location.pathname, location.hash]);
+
+  const isHomeActive = location.pathname === "/" && !inReviewsSection;
+  const isReviewsActive = location.pathname === "/" && inReviewsSection;
 
   return (
     <QueryClientProvider client={queryClient}>
       <CartProvider>
         <header className="sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur-md">
           <nav className="mx-auto flex max-w-6xl items-center justify-between gap-1 px-3 py-2.5 sm:px-4 sm:py-3">
-            <Link to="/" className="shrink-0 font-display text-sm sm:text-xl">
+            <Link
+              to="/"
+              onClick={() => {
+                if (location.pathname === "/") {
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }
+              }}
+              className="shrink-0 font-display text-sm sm:text-xl"
+            >
               KAYKY <span className="text-primary-glow">STORY</span>
             </Link>
             <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
               <Link
                 to="/"
-                activeOptions={{ exact: true }}
-                className="inline-flex items-center gap-1 rounded-full px-2 py-1.5 text-xs font-semibold text-muted-foreground sm:px-3 sm:py-2 sm:text-sm"
-                activeProps={{ className: "bg-primary text-primary-foreground" }}
+                onClick={() => {
+                  if (location.pathname === "/") {
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }
+                }}
+                className={`inline-flex items-center gap-1 rounded-full px-2 py-1.5 text-xs font-semibold transition sm:px-3 sm:py-2 sm:text-sm ${
+                  isHomeActive
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
               >
                 <Home className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 <span className="hidden sm:inline">Home</span>
               </Link>
               <Link
                 to="/bases"
-                className="rounded-full px-2 py-1.5 text-xs font-semibold text-muted-foreground sm:px-3 sm:py-2 sm:text-sm"
+                className="rounded-full px-2 py-1.5 text-xs font-semibold text-muted-foreground transition hover:text-foreground sm:px-3 sm:py-2 sm:text-sm"
                 activeProps={{ className: "bg-primary text-primary-foreground" }}
               >
                 Bases
               </Link>
               <Link
                 to="/brainrots"
-                className="rounded-full px-2 py-1.5 text-xs font-semibold text-muted-foreground sm:px-3 sm:py-2 sm:text-sm"
+                className="rounded-full px-2 py-1.5 text-xs font-semibold text-muted-foreground transition hover:text-foreground sm:px-3 sm:py-2 sm:text-sm"
                 activeProps={{ className: "bg-primary text-primary-foreground" }}
               >
                 Brainrots
@@ -157,7 +199,16 @@ function RootComponent() {
               <Link
                 to="/"
                 hash="avaliacoes"
-                className="rounded-full px-2 py-1.5 text-xs font-semibold text-muted-foreground transition hover:text-foreground sm:px-3 sm:py-2 sm:text-sm"
+                onClick={() => {
+                  if (location.pathname === "/") {
+                    document.getElementById("avaliacoes")?.scrollIntoView({ behavior: "smooth" });
+                  }
+                }}
+                className={`rounded-full px-2 py-1.5 text-xs font-semibold transition sm:px-3 sm:py-2 sm:text-sm ${
+                  isReviewsActive
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
               >
                 Avaliações
               </Link>
