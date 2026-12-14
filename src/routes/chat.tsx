@@ -48,16 +48,15 @@ function ChatPage() {
     if (storedNick) setSavedNick(storedNick);
   }, []);
 
-  async function loadMessages() {
-    const sessionId = getOrCreateChatSession();
-    const { data } = await (supabase as any).rpc("get_my_chat", { p_session_id: sessionId });
+  async function loadMessages(nick: string) {
+    const { data } = await (supabase as any).rpc("get_chat_by_nick", { p_nick: nick });
     if (Array.isArray(data)) setMessages(data);
   }
 
   useEffect(() => {
     if (!savedNick) return;
-    loadMessages();
-    const timer = setInterval(loadMessages, 3500);
+    loadMessages(savedNick);
+    const timer = setInterval(() => loadMessages(savedNick), 3500);
     return () => clearInterval(timer);
   }, [savedNick]);
 
@@ -71,7 +70,7 @@ function ChatPage() {
     if (!body || !savedNick) return;
 
     setSending(true);
-    const sessionId = getOrCreateChatSession();
+    const sessionId = messages[0]?.session_id || getOrCreateChatSession();
     const { error } = await (supabase as any).from("chat_messages").insert({
       session_id: sessionId,
       roblox_nick: savedNick,
@@ -86,17 +85,25 @@ function ChatPage() {
     }
 
     setText("");
-    loadMessages();
+    loadMessages(savedNick);
   }
 
   return (
     <main className="mx-auto max-w-2xl px-4 py-6 sm:py-10">
-      <Link
-        to="/"
-        className="inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground transition hover:text-foreground"
-      >
-        <ArrowLeft className="h-4 w-4" /> Voltar para a loja
-      </Link>
+      <div className="flex items-center justify-between">
+        <Link
+          to="/"
+          className="inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground transition hover:text-foreground"
+        >
+          <ArrowLeft className="h-4 w-4" /> Voltar para a loja
+        </Link>
+        <Link
+          to={"/pedidos" as any}
+          className="text-sm font-semibold text-primary-glow hover:underline"
+        >
+          Ver meus pedidos →
+        </Link>
+      </div>
 
       {!savedNick ? (
         <section className="mt-5 rounded-3xl border border-border bg-card p-8 text-center shadow-glow">
