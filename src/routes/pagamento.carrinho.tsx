@@ -2,9 +2,10 @@ import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Check, Copy, MessageCircle, ShieldCheck, User } from "lucide-react";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 import { useCart } from "@/lib/cart";
-import { cartReceiptLink, cartTotal } from "@/lib/cart-message";
-import { formatPrice, PIX_KEY } from "@/lib/products";
+import { cartTotal } from "@/lib/cart-message";
+import { formatPrice, PIX_KEY, WHATSAPP_NUMBER } from "@/lib/products";
 
 export const Route = createFileRoute("/pagamento/carrinho")({
   head: () => ({
@@ -19,9 +20,10 @@ export const Route = createFileRoute("/pagamento/carrinho")({
 });
 
 function CartPayment() {
-  const { items } = useCart();
+  const { items, clear } = useCart();
   const [copied, setCopied] = useState(false);
   const [robloxNick, setRobloxNick] = useState("");
+  const [sending, setSending] = useState(false);
 
   async function copy() {
     try {
@@ -49,6 +51,44 @@ function CartPayment() {
 
   const cleanNick = robloxNick.trim().replace(/^@+/, "");
   const isNickValid = cleanNick.length >= 3;
+  const totalValue = cartTotal(items);
+
+  async function handleConfirmCartOrder() {
+    if (!isNickValid) {
+      toast.error("Digite seu nick do Roblox (mínimo 3 letras) antes de enviar o pedido.");
+      document.getElementById("roblox-nick-cart")?.focus();
+      return;
+    }
+
+    setSending(true);
+    const orderCode = `KS-${Math.floor(1000 + Math.random() * 9000)}`;
+
+    await (supabase as any).from("orders").insert({
+      codigo: orderCode,
+      roblox_nick: cleanNick,
+      itens: items.map((i) => ({
+        id: i.id,
+        name: i.name,
+        category: i.category,
+        price: i.price,
+        qty: i.qty,
+      })),
+      total: totalValue,
+      status: "pendente",
+    });
+
+    const lines = items.map(
+      (i) =>
+        `• ${i.qty}x ${i.name} (${i.category === "bases" ? "Base" : "Brainrot"}) — ${formatPrice(i.price)} cada = ${formatPrice(i.price * i.qty)}`
+    );
+    const msg = `Olá! Já paguei via Pix meu pedido na KAYKY STORY:\nPedido: #${orderCode}\nNick no Roblox: @${cleanNick}\n\n${lines.join("\n")}\n\nTotal: ${formatPrice(totalValue)}\n\nVou enviar o comprovante.`;
+    const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
+
+    clear();
+    setSending(false);
+    const win = window.open(waUrl, "_blank", "noopener,noreferrer");
+    if (!win) window.location.href = waUrl;
+  }
 
   return (
     <main className="mx-auto max-w-xl px-4 py-8 sm:py-12">
@@ -73,7 +113,7 @@ function CartPayment() {
           ))}
           <li className="flex items-end justify-between p-4">
             <span className="text-sm text-muted-foreground">Total</span>
-            <span className="text-3xl font-bold text-primary-glow">{formatPrice(cartTotal(items))}</span>
+            <span className="text-3xl font-bold text-primary-glow">{formatPrice(totalValue)}</span>
           </li>
         </ul>
 
@@ -114,30 +154,23 @@ function CartPayment() {
           </button>
         </div>
 
-        <a
-          href={isNickValid ? cartReceiptLink(items, cleanNick) : "#"}
-          target={isNickValid ? "_blank" : undefined}
-          rel="noreferrer"
-          onClick={(e) => {
-            if (!isNickValid) {
-              e.preventDefault();
-              toast.error("Digite seu nick do Roblox (mínimo 3 letras) antes de enviar o pedido.");
-              document.getElementById("roblox-nick-cart")?.focus();
-            }
-          }}
-          className={`mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-sm font-bold transition active:scale-[0.98] ${
+        <button
+          type="button"
+          disabled={sending}
+          onClick={handleConfirmCartOrder}
+          className={`mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-sm font-bold transition active:scale-[0.98] disabled:opacity-60 ${
             isNickValid
               ? "bg-gradient-primary text-primary-foreground shadow-glow"
               : "bg-muted text-muted-foreground opacity-75"
           }`}
         >
-          <MessageCircle className="h-5 w-5 shrink-0" /> Já paguei, enviar pedido e comprovante
-        </a>
+          <MessageCircle className="h-5 w-5 shrink-0" />
+          {sending ? "Registrando pedido..." : "Já paguei, enviar pedido e comprovante"}
+        </button>
         <p className="mt-4 flex items-start justify-center gap-2 text-center text-xs text-muted-foreground">
-          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary-glow" /> O WhatsApp abrirá com seu nick do Roblox, a lista de itens e o total. Envie a foto do comprovante na conversa.
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary-glow" /> O pedido será registrado e o WhatsApp abrirá com o código, seu nick, os itens e o total. Envie a foto do comprovante na conversa.
         </p>
       </section>
     </main>
   );
 }
-
