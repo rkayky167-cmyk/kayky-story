@@ -14,9 +14,14 @@ export type Product = {
 export const WHATSAPP_NUMBER = "5511964286985";
 export const PIX_KEY = "69b8c4fb-d095-405a-ae63-c0557a433cad";
 
-export function paymentReceiptLink(p: { name: string; price: number; category: string }) {
+export function paymentReceiptLink(
+  p: { name: string; price: number; category: string },
+  robloxNick?: string
+) {
   const label = p.category === "bases" ? "a base" : "o brainrot";
-  const msg = `Olá! Já paguei via Pix ${label} "${p.name}" por ${formatPrice(p.price)} na KAYKY STORY. Vou enviar o comprovante.`;
+  const cleanNick = robloxNick?.trim().replace(/^@+/, "");
+  const nickPart = cleanNick ? ` Meu nick no Roblox é @${cleanNick}.` : "";
+  const msg = `Olá! Já paguei via Pix ${label} "${p.name}" por ${formatPrice(p.price)} na KAYKY STORY.${nickPart} Vou enviar o comprovante.`;
   return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
 }
 
