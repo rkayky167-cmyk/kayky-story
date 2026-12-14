@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { MessageCircle, X, Send, User } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { MessageCircle, X, Send, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -26,7 +27,6 @@ export function getOrCreateChatSession(): string {
 
 export function LiveChat() {
   const [open, setOpen] = useState(false);
-  const [nick, setNick] = useState("");
   const [savedNick, setSavedNick] = useState("");
   const [text, setText] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -35,15 +35,12 @@ export function LiveChat() {
 
   useEffect(() => {
     const storedNick = localStorage.getItem(NICK_KEY) || "";
-    if (storedNick) {
-      setNick(storedNick);
-      setSavedNick(storedNick);
-    }
+    if (storedNick) setSavedNick(storedNick);
+
     const handleOpenEvent = (e: Event) => {
       const custom = e as CustomEvent<{ nick?: string }>;
       if (custom.detail?.nick) {
         localStorage.setItem(NICK_KEY, custom.detail.nick);
-        setNick(custom.detail.nick);
         setSavedNick(custom.detail.nick);
       }
       setOpen(true);
@@ -69,15 +66,6 @@ export function LiveChat() {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, open]);
 
-  function saveNick(e: FormEvent) {
-    e.preventDefault();
-    const clean = nick.trim().replace(/^@+/, "");
-    if (clean.length < 3) return toast.error("Digite seu nick do Roblox (mínimo 3 letras).");
-    localStorage.setItem(NICK_KEY, clean);
-    setNick(clean);
-    setSavedNick(clean);
-  }
-
   async function sendMessage(e: FormEvent) {
     e.preventDefault();
     const body = text.trim();
@@ -91,7 +79,7 @@ export function LiveChat() {
       message: body,
     });
     setSending(false);
-    if (error) return toast.error("Não foi possível enviar a mensagem.");
+    if (error) return toast.error("Chat disponível apenas após finalizar um pedido.");
     setText("");
     loadMessages();
   }
@@ -101,7 +89,7 @@ export function LiveChat() {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        aria-label="Abrir chat com vendedor"
+        aria-label="Abrir chat do pedido"
         className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-full bg-gradient-primary px-4 py-3.5 text-sm font-bold text-primary-foreground shadow-glow transition hover:scale-105 active:scale-95"
       >
         {open ? <X className="h-5 w-5" /> : <MessageCircle className="h-5 w-5" />}
@@ -113,47 +101,46 @@ export function LiveChat() {
           <div className="flex items-center justify-between border-b border-border bg-background/80 px-4 py-3">
             <div>
               <p className="font-display text-base">CHAT KAYKY STORY</p>
-              <p className="text-xs text-emerald-400">● Atendimento direto no site</p>
+              <p className="text-xs text-emerald-400">
+                {savedNick ? `● Pedido de @${savedNick}` : "● Exclusivo pós-compra"}
+              </p>
             </div>
-            {savedNick && (
-              <button
-                type="button"
-                onClick={() => setSavedNick("")}
-                className="text-xs text-muted-foreground underline"
-              >
-                @{savedNick}
-              </button>
-            )}
           </div>
 
           {!savedNick ? (
-            <form onSubmit={saveNick} className="space-y-3 p-5">
-              <p className="text-sm text-muted-foreground">
-                Informe seu nick do Roblox para iniciar a conversa com o vendedor:
-              </p>
-              <div className="relative">
-                <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <input
-                  type="text"
-                  placeholder="Seu nick no Roblox"
-                  value={nick}
-                  onChange={(e) => setNick(e.target.value)}
-                  className="w-full rounded-xl border border-input bg-background py-2.5 pl-9 pr-3 text-sm outline-hidden focus:border-primary"
-                />
+            <div className="space-y-4 p-6 text-center">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/15 text-primary-glow">
+                <Lock className="h-6 w-6" />
               </div>
-              <button
-                type="submit"
-                className="w-full rounded-xl bg-gradient-primary py-2.5 text-sm font-bold text-primary-foreground shadow-glow"
-              >
-                Iniciar conversa
-              </button>
-            </form>
+              <div>
+                <p className="font-semibold text-foreground">Chat liberado após a compra</p>
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                  Escolha seu item, finalize o pedido na loja e o chat abrirá automaticamente para combinarmos a entrega.
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <Link
+                  to="/bases"
+                  onClick={() => setOpen(false)}
+                  className="rounded-xl bg-secondary py-2.5 text-xs font-bold text-secondary-foreground transition hover:bg-accent"
+                >
+                  Ver Bases
+                </Link>
+                <Link
+                  to="/brainrots"
+                  onClick={() => setOpen(false)}
+                  className="rounded-xl bg-gradient-primary py-2.5 text-xs font-bold text-primary-foreground shadow-glow"
+                >
+                  Ver Brainrots
+                </Link>
+              </div>
+            </div>
           ) : (
             <>
               <div className="flex-1 space-y-2.5 overflow-y-auto p-4 text-sm">
                 {messages.length === 0 ? (
                   <p className="py-8 text-center text-xs text-muted-foreground">
-                    Envie uma mensagem abaixo para falar com o administrador.
+                    Envie uma mensagem abaixo sobre o seu pedido.
                   </p>
                 ) : (
                   messages.map((m) => {
