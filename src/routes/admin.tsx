@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import {
   Trash2, LogOut, Upload, Plus, Minus, Check, Star, Package,
   MessageSquare, ShoppingBag, Copy, CheckCircle2, DollarSign,
-  Clock, TrendingUp, Pencil, X, ImagePlus,
+  Clock, TrendingUp, Pencil, X, ImagePlus, Send, MessageCircle,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchProducts, formatPrice, productsKey, type Category, type Product } from "@/lib/products";
@@ -104,24 +104,26 @@ function Login() {
 }
 
 function Manager() {
-  const [section, setSection] = useState<"produtos" | "pedidos" | "avaliacoes">("produtos");
+  const [section, setSection] = useState<"produtos" | "pedidos" | "chat" | "avaliacoes">("produtos");
   const tabs = [
     { id: "produtos" as const, label: "Estoque", Icon: Package },
     { id: "pedidos" as const, label: "Pedidos", Icon: ShoppingBag },
+    { id: "chat" as const, label: "Chat", Icon: MessageCircle },
     { id: "avaliacoes" as const, label: "Avaliações", Icon: MessageSquare },
   ];
 
   return (
     <>
-      <div className="mt-6 grid grid-cols-3 gap-1.5 rounded-2xl border border-border bg-card p-1">
+      <div className="mt-6 grid grid-cols-4 gap-1 rounded-2xl border border-border bg-card p-1">
         {tabs.map(({ id, label, Icon }) => (
-          <button key={id} type="button" onClick={() => setSection(id)} className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs sm:text-sm font-bold transition ${section === id ? "bg-secondary text-foreground" : "text-muted-foreground"}`}>
+          <button key={id} type="button" onClick={() => setSection(id)} className={`inline-flex items-center justify-center gap-1 rounded-xl py-2.5 text-xs sm:text-sm font-bold transition ${section === id ? "bg-secondary text-foreground" : "text-muted-foreground"}`}>
             <Icon className="h-4 w-4 shrink-0" /> {label}
           </button>
         ))}
       </div>
       {section === "produtos" && <ProductsManager />}
       {section === "pedidos" && <OrdersManager />}
+      {section === "chat" && <ChatManager />}
       {section === "avaliacoes" && <ReviewsManager />}
     </>
   );
@@ -421,6 +423,139 @@ function OrdersManager() {
               </div>
             );
           })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ChatManager() {
+  const [allMsgs, setAllMsgs] = useState<any[]>([]);
+  const [selectedSession, setSelectedSession] = useState<string | null>(null);
+  const [reply, setReply] = useState("");
+  const [sending, setSending] = useState(false);
+
+  async function loadChats() {
+    const { data } = await (supabase as any).from("chat_messages").select("*").order("created_at", { ascending: true });
+    if (Array.isArray(data)) {
+      setAllMsgs(data);
+      if (!selectedSession && data.length > 0) {
+        setSelectedSession(data[data.length - 1].session_id);
+      }
+    }
+  }
+
+  useEffect(() => {
+    loadChats();
+    const timer = setInterval(loadChats, 4000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const sessionsMap = new Map<string, { session_id: string; roblox_nick: string; lastMsg: string; lastAt: string }>();
+  for (const m of allMsgs) {
+    sessionsMap.set(m.session_id, {
+      session_id: m.session_id,
+      roblox_nick: m.roblox_nick,
+      lastMsg: m.message,
+      lastAt: m.created_at,
+    });
+  }
+  const conversations = Array.from(sessionsMap.values()).reverse();
+  const activeConvo = conversations.find((c) => c.session_id === selectedSession) ?? conversations[0];
+  const thread = activeConvo ? allMsgs.filter((m) => m.session_id === activeConvo.session_id) : [];
+
+  async function sendReply(e: FormEvent) {
+    e.preventDefault();
+    if (!activeConvo || !reply.trim()) return;
+    setSending(true);
+    const { error } = await (supabase as any).from("chat_messages").insert({
+      session_id: activeConvo.session_id,
+      roblox_nick: activeConvo.roblox_nick,
+      sender: "admin",
+      message: reply.trim(),
+    });
+    setSending(false);
+    if (error) return toast.error("Erro ao enviar resposta");
+    setReply("");
+    loadChats();
+  }
+
+  async function deleteThread(sessionId: string) {
+    if (!confirm("Apagar esta conversa?")) return;
+    await (supabase as any).from("chat_messages").delete().eq("session_id", sessionId);
+    toast.success("Conversa excluída");
+    setSelectedSession(null);
+    loadChats();
+  }
+
+  return (
+    <div className="mt-6 space-y-4">
+      <div className="flex items-center justify-between">
+        <p className="text-sm font-semibold text-muted-foreground">Conversas ativas ({conversations.length})</p>
+        <button type="button" onClick={loadChats} className="text-xs font-semibold text-primary-glow hover:underline">Atualizar</button>
+      </div>
+
+      {conversations.length === 0 ? (
+        <p className="rounded-2xl border border-border bg-card py-10 text-center text-sm text-muted-foreground">
+          Nenhuma mensagem de clientes ainda.
+        </p>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-[220px_minmax(0,1fr)]">
+          <div className="space-y-1.5">
+            {conversations.map((c) => (
+              <button
+                key={c.session_id}
+                type="button"
+                onClick={() => setSelectedSession(c.session_id)}
+                className={`w-full rounded-2xl border p-3 text-left transition ${
+                  activeConvo?.session_id === c.session_id
+                    ? "border-primary bg-primary/10"
+                    : "border-border bg-card hover:bg-secondary/50"
+                }`}
+              >
+                <p className="truncate text-sm font-bold">@{c.roblox_nick}</p>
+                <p className="mt-0.5 truncate text-xs text-muted-foreground">{c.lastMsg}</p>
+              </button>
+            ))}
+          </div>
+
+          {activeConvo && (
+            <div className="flex h-[26rem] flex-col overflow-hidden rounded-2xl border border-border bg-card">
+              <div className="flex items-center justify-between border-b border-border bg-background/60 px-4 py-2.5">
+                <span className="text-sm font-bold text-primary-glow">@{activeConvo.roblox_nick}</span>
+                <button type="button" onClick={() => deleteThread(activeConvo.session_id)} className="text-xs text-destructive hover:underline">
+                  Apagar conversa
+                </button>
+              </div>
+              <div className="flex-1 space-y-2.5 overflow-y-auto p-4 text-sm">
+                {thread.map((m) => {
+                  const isAdminMsg = m.sender === "admin";
+                  return (
+                    <div key={m.id} className={`flex flex-col ${isAdminMsg ? "items-end" : "items-start"}`}>
+                      <div className={`max-w-[82%] whitespace-pre-wrap rounded-2xl px-3.5 py-2 ${isAdminMsg ? "bg-primary text-primary-foreground" : "border border-border bg-background"}`}>
+                        {m.message}
+                      </div>
+                      <span className="mt-0.5 text-[10px] text-muted-foreground">
+                        {isAdminMsg ? "Você" : `@${m.roblox_nick}`} · {new Date(m.created_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+              <form onSubmit={sendReply} className="flex gap-2 border-t border-border bg-background/60 p-3">
+                <input
+                  type="text"
+                  placeholder="Responder cliente..."
+                  value={reply}
+                  onChange={(e) => setReply(e.target.value)}
+                  className="flex-1 rounded-xl border border-input bg-background px-3 py-2 text-sm outline-hidden focus:border-primary"
+                />
+                <button type="submit" disabled={sending || !reply.trim()} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground disabled:opacity-50">
+                  <Send className="h-4 w-4" />
+                </button>
+              </form>
+            </div>
+          )}
         </div>
       )}
     </div>
